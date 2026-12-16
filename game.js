@@ -142,32 +142,115 @@ function updateSurface(dt){
  attr.needsUpdate=true;
  document.querySelector('#surface').textContent=moisture>.65?'TACKY':moisture>.35?'MOIST':'SLICK';
 }
+
 function updatePlayer(dt){
- const p=profiles[division]||profiles['Dirt Street Stock'];
- const gas=input.gas?1:0,stop=input.brake?1:0;
- const steerInput=(input.right?1:0)-(input.left?1:0);
- const top=mode==='TRACK PREPARATION'?12:p.top;
- speed=THREE.MathUtils.clamp(speed+gas*p.power*dt-stop*24*dt-(gas?0:2.5*dt),-5,top);
- const grip=THREE.MathUtils.lerp(.55,1.12,moisture);
- const turn=steerInput*(.55+Math.min(Math.abs(speed)/top,1)*.9)*grip;
- activeVehicle.rotation.y-=turn*dt*(speed>=0?1:-1);
- const forward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
- activeVehicle.position.addScaledVector(forward,speed*dt);
- // constrain player to track oval; softly push toward the racing surface
- const nx=activeVehicle.position.x/38.5,nz=activeVehicle.position.z/22;
- const norm=Math.sqrt(nx*nx+nz*nz);
- if(norm>1.18){activeVehicle.position.x*=.985;activeVehicle.position.z*=.985;speed*=.97;}
- activeVehicle.position.y=0;
- activeVehicle.userData.wheels.forEach(w=>w.rotation.x+=speed*dt*1.6);
- if(mode!=='TRACK PREPARATION'){
-  const ang=Math.atan2(activeVehicle.position.z/22,activeVehicle.position.x/38.5);
-  if(lastAngle>2.5&&ang<-.1)lap++;
-  lastAngle=ang;
-  if(lap>8){lap=1;if(mode==='CAREER'){careerWins++;localStorage.setItem('sdrWins',careerWins);notify('Feature complete! Career wins: '+careerWins);}}
- }
- document.querySelector('#speed').textContent=Math.round(Math.abs(speed)*2.1);
- document.querySelector('#rpm').textContent=Math.round(p.base+Math.abs(speed)/top*p.rpm);
- document.querySelector('#lap').textContent=mode==='TRACK PREPARATION'?'PREP':lap+' / 8';
+  const p=profiles[division]||profiles['Dirt Street Stock'];
+  const gas=input.gas?1:0;
+  const stop=input.brake?1:0;
+  const steering=(input.right?1:0)-(input.left?1:0);
+  const top=mode==='TRACK PREPARATION'?12:p.top;
+
+  if(activeVehicle.userData.vx===undefined){
+    activeVehicle.userData.vx=0;
+    activeVehicle.userData.vz=0;
+  }
+
+  let vx=activeVehicle.userData.vx;
+  let vz=activeVehicle.userData.vz;
+
+  const grip=THREE.MathUtils.lerp(.58,1.05,moisture);
+
+  const forwardX=Math.sin(activeVehicle.rotation.y);
+  const forwardZ=Math.cos(activeVehicle.rotation.y);
+
+  vx+=forwardX*gas*p.power*dt;
+  vz+=forwardZ*gas*p.power*dt;
+
+  const sideX=Math.cos(activeVehicle.rotation.y);
+  const sideZ=-Math.sin(activeVehicle.rotation.y);
+
+  let forwardSpeed=vx*forwardX+vz*forwardZ;
+  let sideSpeed=vx*sideX+vz*sideZ;
+
+  if(stop){
+    forwardSpeed*=Math.max(0,1-3.5*dt);
+    sideSpeed*=Math.max(0,1-1.5*dt);
+  }
+
+  forwardSpeed*=Math.max(0,1-.12*dt);
+  sideSpeed*=Math.max(0,1-grip*1.8*dt);
+
+  const steerPower=.45+Math.min(Math.abs(forwardSpeed)/top,1)*1.2;
+  activeVehicle.rotation.y-=steering*steerPower*dt*
+    (forwardSpeed>=0?1:-1);
+
+  const newForwardX=Math.sin(activeVehicle.rotation.y);
+  const newForwardZ=Math.cos(activeVehicle.rotation.y);
+  const newSideX=Math.cos(activeVehicle.rotation.y);
+  const newSideZ=-Math.sin(activeVehicle.rotation.y);
+
+  vx=newForwardX*forwardSpeed+newSideX*sideSpeed;
+  vz=newForwardZ*forwardSpeed+newSideZ*sideSpeed;
+
+  const totalSpeed=Math.hypot(vx,vz);
+  if(totalSpeed>top){
+    vx*=top/totalSpeed;
+    vz*=top/totalSpeed;
+  }
+
+  activeVehicle.userData.vx=vx;
+  activeVehicle.userData.vz=vz;
+
+  activeVehicle.position.x+=vx*dt;
+  activeVehicle.position.z+=vz*dt;
+
+  speed=vx*newForwardX+vz*newForwardZ;
+  throttle=gas;
+
+  const nx=activeVehicle.position.x/38.5;
+  const nz=activeVehicle.position.z/22;
+  const norm=Math.sqrt(nx*nx+nz*nz);
+
+  if(norm>1.18){
+    activeVehicle.position.x*=.985;
+    activeVehicle.position.z*=.985;
+    activeVehicle.userData.vx*=.8;
+    activeVehicle.userData.vz*=.8;
+  }
+
+  activeVehicle.position.y=0;
+
+  activeVehicle.userData.wheels.forEach(w=>{
+    w.rotation.x+=speed*dt*1.6;
+  });
+
+  if(mode!=='TRACK PREPARATION'){
+    const ang=Math.atan2(
+      activeVehicle.position.z/22,
+      activeVehicle.position.x/38.5
+    );
+
+    if(lastAngle>2.5&&ang<-.1)lap++;
+    lastAngle=ang;
+
+    if(lap>8){
+      lap=1;
+      if(mode==='CAREER'){
+        careerWins++;
+        localStorage.setItem('sdrWins',careerWins);
+        notify('Feature complete! Career wins: '+careerWins);
+      }
+    }
+  }
+
+  document.querySelector('#speed').textContent=
+    Math.round(Math.abs(speed)*2.1);
+  document.querySelector('#rpm').textContent=
+    Math.round(p.base+Math.abs(speed)/top*p.rpm);
+  document.querySelector('#lap').textContent=
+    mode==='TRACK PREPARATION'?'PREP':lap+' / 8';
+}
+
 }
 function updateAI(dt){
  if(mode==='TRACK PREPARATION'||mode==='menu')return;
