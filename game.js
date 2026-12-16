@@ -157,7 +157,7 @@ function updatePlayer(dt){
 }
 ;
 }
-const player=makeCar(0xd13a23,false);player.position.set(0,0,-20);
+const player=makeCar(0xd13a23,false);
 const aiColors=[0xf0c232,0x2874b9,0xe7e7e7,0x34a66a,0xa94ab5,0xd36b26];
 const ais=aiColors.map((c,i)=>{let o=makeCar(c);o.userData.ai=true;o.userData.angle=(i/6)*Math.PI*2;o.userData.speed=8+Math.random()*2;o.position.set(Math.cos(o.userData.angle)*38,0,Math.sin(o.userData.angle)*22);return o;});
 const waterTruck=makeCar(0x246db2,true);waterTruck.visible=false;waterTruck.position.set(0,0,-20);
