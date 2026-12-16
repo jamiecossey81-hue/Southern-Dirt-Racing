@@ -202,4 +202,118 @@ function animate(now){
 }
 requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));});
-if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));  
+function updatePlayer(dt) {
+  const p = profiles[division] || profiles['Dirt Street Stock'];
+
+  if (activeVehicle.userData.vx === undefined) {
+    activeVehicle.userData.vx = 0;
+    activeVehicle.userData.vz = 0;
+  }
+
+  let vx = activeVehicle.userData.vx;
+  let vz = activeVehicle.userData.vz;
+
+  const gas = input.gas ? 1 : 0;
+  const stop = input.brake ? 1 : 0;
+  const steering = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+
+  const grip = THREE.MathUtils.lerp(0.55, 1.15, moisture);
+  const forwardX = Math.sin(activeVehicle.rotation.y);
+  const forwardZ = Math.cos(activeVehicle.rotation.y);
+
+  // Acceleration and braking
+  vx += forwardX * gas * p.power * dt;
+  vz += forwardZ * gas * p.power * dt;
+
+  vx *= Math.max(0, 1 - stop * 2.5 * dt);
+  vz *= Math.max(0, 1 - stop * 2.5 * dt);
+
+  // Steering response
+  const currentSpeed = Math.hypot(vx, vz);
+  const top = mode === 'TRACK PREPARATION' ? 12 : p.top;
+
+  activeVehicle.rotation.y -= steering *
+    (0.25 + Math.min(currentSpeed / top, 1) * 1.1) *
+    grip * dt;
+
+  // Dirt-track sliding
+  const sideX = Math.cos(activeVehicle.rotation.y);
+  const sideZ = -Math.sin(activeVehicle.rotation.y);
+
+  const forwardSpeed = vx * forwardX + vz * forwardZ;
+  const sidewaysSpeed = vx * sideX + vz * sideZ;
+
+  const slideGrip = 1 - (0.12 + grip * 0.28);
+
+  vx = forwardX * forwardSpeed + sideX * sidewaysSpeed * slideGrip;
+  vz = forwardZ * forwardSpeed + sideZ * sidewaysSpeed * slideGrip;
+
+  // Rolling resistance
+  vx *= Math.max(0, 1 - 0.18 * dt);
+  vz *= Math.max(0, 1 - 0.18 * dt);
+
+  // Limit speed
+  const newSpeed = Math.hypot(vx, vz);
+  if (newSpeed > top) {
+    vx *= top / newSpeed;
+    vz *= top / newSpeed;
+  }
+
+  activeVehicle.userData.vx = vx;
+  activeVehicle.userData.vz = vz;
+
+  activeVehicle.position.x += vx * dt;
+  activeVehicle.position.z += vz * dt;
+
+  speed = vx * forwardX + vz * forwardZ;
+
+  // Keep the car near the racing surface
+  const nx = activeVehicle.position.x / 38.5;
+  const nz = activeVehicle.position.z / 22;
+  const norm = Math.sqrt(nx * nx + nz * nz);
+
+  if (norm > 1.18) {
+    activeVehicle.position.x *= 0.985;
+    activeVehicle.position.z *= 0.985;
+    vx *= 0.8;
+    vz *= 0.8;
+    activeVehicle.userData.vx = vx;
+    activeVehicle.userData.vz = vz;
+  }
+
+  activeVehicle.position.y = 0;
+
+  activeVehicle.userData.wheels.forEach(w => {
+    w.rotation.x += speed * dt * 1.6;
+  });
+
+  if (mode !== 'TRACK PREPARATION') {
+    const angle = Math.atan2(
+      activeVehicle.position.z / 22,
+      activeVehicle.position.x / 38.5
+    );
+
+    if (lastAngle > 2.5 && angle < -0.1) lap++;
+    lastAngle = angle;
+
+    if (lap > 8) {
+      lap = 1;
+      if (mode === 'CAREER') {
+        careerWins++;
+        localStorage.setItem('sdrWins', careerWins);
+        notify('Feature complete! Career wins: ' + careerWins);
+      }
+    }
+  }
+
+  document.querySelector('#speed').textContent =
+    Math.round(Math.abs(speed) * 2.1);
+
+  document.querySelector('#rpm').textContent =
+    Math.round(p.base + Math.abs(speed) / top * p.rpm);
+
+  document.querySelector('#lap').textContent =
+    mode === 'TRACK PREPARATION' ? 'PREP' : lap + ' / 8';
+}
+
