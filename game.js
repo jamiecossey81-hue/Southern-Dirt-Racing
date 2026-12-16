@@ -47,24 +47,115 @@ for(let i=0;i<24;i++){
  const stand=new THREE.Mesh(new THREE.BoxGeometry(5,1.4,1.5),mat(i%2?0x5b6267:0x424a50));
  stand.position.set(Math.cos(a)*67,.4,Math.sin(a)*48);stand.lookAt(0,0,0);scene.add(stand);
 }
-function makeCar(color=0xd33b25,truck=false){
- const root=new THREE.Group();
- const body=new THREE.Mesh(new THREE.BoxGeometry(truck?2.5:2.1,truck?1.0:.65,truck?4.5:3.8),mat(color,.45,.15));body.position.y=.85;body.castShadow=true;root.add(body);
- const hood=new THREE.Mesh(new THREE.BoxGeometry(1.8,.35,1.25),mat(truck?0xbfc7ca:color,.4));hood.position.set(0,1.25,1.0);root.add(hood);
- const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.55,.75,1.55),glassMat);cabin.position.set(0,1.45,-.35);root.add(cabin);
- const roof=new THREE.Mesh(new THREE.BoxGeometry(1.7,.13,1.7),mat(color,.5));roof.position.set(0,1.85,-.35);root.add(roof);
- const wheels=[];
- for(const x of [-1.05,1.05])for(const z of [-1.25,1.25]){
-  const w=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,16),tireMat);w.rotation.z=Math.PI/2;w.position.set(x,.48,z);w.castShadow=true;root.add(w);wheels.push(w);
- }
- if(!truck){
-  const spoiler=new THREE.Mesh(new THREE.BoxGeometry(2.2,.12,.65),mat(0x16191c));spoiler.position.set(0,1.72,-1.65);root.add(spoiler);
-  for(let i=0;i<4;i++){const bar=new THREE.Mesh(new THREE.BoxGeometry(.06,.5,.06),mat(0x222));bar.position.set(i<2?-0.8:.8,1.55,-1.65);root.add(bar);}
- }else{
-  const tank=new THREE.Mesh(new THREE.CylinderGeometry(.78,.78,2.4,18),mat(0xc4cbd0,.45,.3));tank.rotation.x=Math.PI/2;tank.position.set(0,1.65,-.35);root.add(tank);
-  const nozzle=new THREE.Mesh(new THREE.BoxGeometry(2.7,.12,.4),mat(0x222));nozzle.position.set(0,.5,-2.45);root.add(nozzle);
- }
- root.userData.wheels=wheels;root.userData.truck=truck;scene.add(root);return root;
+
+function updatePlayer(dt){
+  const p=profiles[division]||profiles['Dirt Street Stock'];
+  const gas=input.gas?1:0;
+  const stop=input.brake?1:0;
+  const steering=(input.right?1:0)-(input.left?1:0);
+  const top=mode==='TRACK PREPARATION'?12:p.top;
+
+  if(activeVehicle.userData.vx===undefined){
+    activeVehicle.userData.vx=0;
+    activeVehicle.userData.vz=0;
+  }
+
+  let vx=activeVehicle.userData.vx;
+  let vz=activeVehicle.userData.vz;
+
+  const grip=THREE.MathUtils.lerp(.58,1.05,moisture);
+
+  const forwardX=Math.sin(activeVehicle.rotation.y);
+  const forwardZ=Math.cos(activeVehicle.rotation.y);
+
+  vx+=forwardX*gas*p.power*dt;
+  vz+=forwardZ*gas*p.power*dt;
+
+  const sideX=Math.cos(activeVehicle.rotation.y);
+  const sideZ=-Math.sin(activeVehicle.rotation.y);
+
+  let forwardSpeed=vx*forwardX+vz*forwardZ;
+  let sideSpeed=vx*sideX+vz*sideZ;
+
+  if(stop){
+    forwardSpeed*=Math.max(0,1-3.5*dt);
+    sideSpeed*=Math.max(0,1-1.5*dt);
+  }
+
+  forwardSpeed*=Math.max(0,1-.12*dt);
+  sideSpeed*=Math.max(0,1-grip*1.8*dt);
+
+  const steerPower=.45+Math.min(Math.abs(forwardSpeed)/top,1)*1.2;
+  activeVehicle.rotation.y-=steering*steerPower*dt*
+    (forwardSpeed>=0?1:-1);
+
+  const newForwardX=Math.sin(activeVehicle.rotation.y);
+  const newForwardZ=Math.cos(activeVehicle.rotation.y);
+  const newSideX=Math.cos(activeVehicle.rotation.y);
+  const newSideZ=-Math.sin(activeVehicle.rotation.y);
+
+  vx=newForwardX*forwardSpeed+newSideX*sideSpeed;
+  vz=newForwardZ*forwardSpeed+newSideZ*sideSpeed;
+
+  const totalSpeed=Math.hypot(vx,vz);
+  if(totalSpeed>top){
+    vx*=top/totalSpeed;
+    vz*=top/totalSpeed;
+  }
+
+  activeVehicle.userData.vx=vx;
+  activeVehicle.userData.vz=vz;
+
+  activeVehicle.position.x+=vx*dt;
+  activeVehicle.position.z+=vz*dt;
+
+  speed=vx*newForwardX+vz*newForwardZ;
+  throttle=gas;
+
+  const nx=activeVehicle.position.x/38.5;
+  const nz=activeVehicle.position.z/22;
+  const norm=Math.sqrt(nx*nx+nz*nz);
+
+  if(norm>1.18){
+    activeVehicle.position.x*=.985;
+    activeVehicle.position.z*=.985;
+    activeVehicle.userData.vx*=.8;
+    activeVehicle.userData.vz*=.8;
+  }
+
+  activeVehicle.position.y=0;
+
+  activeVehicle.userData.wheels.forEach(w=>{
+    w.rotation.x+=speed*dt*1.6;
+  });
+
+  if(mode!=='TRACK PREPARATION'){
+    const ang=Math.atan2(
+      activeVehicle.position.z/22,
+      activeVehicle.position.x/38.5
+    );
+
+    if(lastAngle>2.5&&ang<-.1)lap++;
+    lastAngle=ang;
+
+    if(lap>8){
+      lap=1;
+      if(mode==='CAREER'){
+        careerWins++;
+        localStorage.setItem('sdrWins',careerWins);
+        notify('Feature complete! Career wins: '+careerWins);
+      }
+    }
+  }
+
+  document.querySelector('#speed').textContent=
+    Math.round(Math.abs(speed)*2.1);
+  document.querySelector('#rpm').textContent=
+    Math.round(p.base+Math.abs(speed)/top*p.rpm);
+  document.querySelector('#lap').textContent=
+    mode==='TRACK PREPARATION'?'PREP':lap+' / 8';
+}
+;
 }
 const player=makeCar(0xd13a23,false);player.position.set(0,0,-20);
 const aiColors=[0xf0c232,0x2874b9,0xe7e7e7,0x34a66a,0xa94ab5,0xd36b26];
