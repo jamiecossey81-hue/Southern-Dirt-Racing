@@ -860,3 +860,5 @@ window.addEventListener('resize',()=>{
 });
 
 console.log('Southern Dirt Racing 3D engine loaded.');
+document.getElementById('toast').textContent =
+  'GAME ENGINE LOADED SUCCESSFULLY';
