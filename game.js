@@ -790,7 +790,7 @@ for (const side of [-1, 1]) {
 
       // Seat backs
       standBox(
-        4.1, 0.65, 0.16,
+        8.4, 0.65, 0.16,
         seatMaterial,
         x, y + 0.75, z - side * 0.32
       );
