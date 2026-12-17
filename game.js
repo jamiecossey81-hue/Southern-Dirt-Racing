@@ -112,6 +112,42 @@ const signBoard = new THREE.Mesh(
 signBoard.position.set(0, 5, 31);
 scene.add(signBoard);
 
+const buildingMaterial = new THREE.MeshStandardMaterial({
+  color: 0x77716a,
+  roughness: 0.9
+});
+
+const roofMaterial = new THREE.MeshStandardMaterial({
+  color: 0x252525,
+  roughness: 0.8
+});
+
+const pitBuilding = new THREE.Mesh(
+  new THREE.BoxGeometry(16, 4, 5),
+  buildingMaterial
+);
+
+pitBuilding.position.set(-35, 2, 5);
+scene.add(pitBuilding);
+
+const pitRoof = new THREE.Mesh(
+  new THREE.BoxGeometry(17, 0.5, 6),
+  roofMaterial
+);
+
+pitRoof.position.set(-35, 4.25, 5);
+scene.add(pitRoof);
+
+for (let i = 0; i < 4; i++) {
+  const garage = new THREE.Mesh(
+    new THREE.BoxGeometry(3, 2.5, 0.15),
+    roofMaterial
+  );
+
+  garage.position.set(-29 + i * -4, 1.8, 2.42);
+  scene.add(garage);
+}
+
 const signText = new THREE.Mesh(
   new THREE.BoxGeometry(10, 1.1, 0.08),
   new THREE.MeshStandardMaterial({
