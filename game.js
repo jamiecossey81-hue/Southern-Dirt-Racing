@@ -42,10 +42,7 @@ ground.rotation.x = -Math.PI / 2;
 ground.position.y = -0.2;
 scene.add(ground);
 
-const trackMaterial = new THREE.MeshStandardMaterial({
-  color: 0x996744,
-  roughness: 1
-});
+
 
 
 
