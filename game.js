@@ -825,33 +825,169 @@ for (let i = 0; i < 140; i++) {
   scene.add(leaves);
 }
 
+
 // =====================================================
-// LIGHT POLES
+// STADIUM LIGHTING + OVAL SAFETY FENCING
 // =====================================================
 
+// LIGHT POLE MATERIALS
+const lightPoleMat = new THREE.MeshStandardMaterial({
+  color: 0x30343a,
+  metalness: 0.8,
+  roughness: 0.35
+});
+
+const lightFixtureMat = new THREE.MeshStandardMaterial({
+  color: 0x252a30,
+  metalness: 0.7,
+  roughness: 0.3
+});
+
+// STADIUM LIGHT POLES
 for (let i = 0; i < 14; i++) {
   const p = oval(i / 14 * Math.PI * 2, 34);
 
   const pole = new THREE.Mesh(
     new THREE.CylinderGeometry(.18, .28, 20, 12),
-    mat.black
+    lightPoleMat
   );
 
   pole.position.set(p.x, 10, p.z);
+  pole.castShadow = true;
   scene.add(pole);
 
   const fixture = new THREE.Mesh(
-    new THREE.BoxGeometry(4, .45, 1.5),
-    mat.metal
+    new THREE.BoxGeometry(4.5, .5, 1.8),
+    lightFixtureMat
   );
 
   fixture.position.set(p.x, 20, p.z);
   scene.add(fixture);
 
-  const lamp = new THREE.PointLight(0xffe5bd, 20, 75);
+  // Individual stadium floodlights
+  for (let j = 0; j < 5; j++) {
+    const bulb = new THREE.Mesh(
+      new THREE.BoxGeometry(.55, .18, .4),
+      new THREE.MeshBasicMaterial({ color: 0xfff1cf })
+    );
+
+    bulb.position.set(
+      p.x - 1.7 + j * .85,
+      19.7,
+      p.z
+    );
+
+    scene.add(bulb);
+  }
+
+  const lamp = new THREE.PointLight(0xffe5bd, 18, 85);
   lamp.position.set(p.x, 19, p.z);
   scene.add(lamp);
 }
+
+// =====================================================
+// OUTER DIRT TRACK SAFETY BARRIER
+// =====================================================
+
+{
+  const barrierMat = new THREE.MeshStandardMaterial({
+    color: 0xb9b8b1,
+    metalness: .65,
+    roughness: .55
+  });
+
+  const fenceMat = new THREE.LineBasicMaterial({
+    color: 0x777e83
+  });
+
+  const fencePoints = [];
+  const railParts = 360;
+  const barrierOffset = 24;
+
+  function makeFencePost(x1, y1, z1, x2, y2, z2, radius, material) {
+    const start = new THREE.Vector3(x1, y1, z1);
+    const end = new THREE.Vector3(x2, y2, z2);
+    const direction = new THREE.Vector3().subVectors(end, start);
+
+    const mesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(radius, radius, direction.length(), 6),
+      material
+    );
+
+    mesh.position.copy(start).add(end).multiplyScalar(.5);
+    mesh.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      direction.normalize()
+    );
+
+    scene.add(mesh);
+  }
+
+  // Curved concrete/metal barrier rail
+  for (let i = 0; i < railParts; i++) {
+    const t1 = i / railParts * Math.PI * 2;
+    const t2 = (i + 1) / railParts * Math.PI * 2;
+
+    const a = oval(t1, barrierOffset);
+    const b = oval(t2, barrierOffset);
+
+    const y1 = trackHeight(barrierOffset);
+    const y2 = trackHeight(barrierOffset);
+
+    makeFencePost(
+      a.x, y1 + .8, a.z,
+      b.x, y2 + .8, b.z,
+      .22,
+      barrierMat
+    );
+
+    // Upper guardrail
+    makeFencePost(
+      a.x, y1 + 1.8, a.z,
+      b.x, y2 + 1.8, b.z,
+      .09,
+      barrierMat
+    );
+
+    // Catch-fence grid lines
+    for (let h = 2.5; h <= 8; h += 1.1) {
+      fencePoints.push(
+        a.x, y1 + h, a.z,
+        b.x, y2 + h, b.z
+      );
+    }
+  }
+
+  // Vertical catch-fence supports
+  for (let i = 0; i < railParts; i += 6) {
+    const t = i / railParts * Math.PI * 2;
+    const p = oval(t, barrierOffset);
+
+    const y = trackHeight(barrierOffset);
+
+    makeFencePost(
+      p.x, y + 1.8, p.z,
+      p.x, y + 8, p.z,
+      .055,
+      barrierMat
+    );
+  }
+
+  const fenceGeometry = new THREE.BufferGeometry();
+
+  fenceGeometry.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(fencePoints, 3)
+  );
+
+  const catchFence = new THREE.LineSegments(
+    fenceGeometry,
+    fenceMat
+  );
+
+  scene.add(catchFence);
+}
+
 
 // =====================================================
 // 3D MODEL LOADER
