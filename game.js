@@ -209,179 +209,193 @@ function makeCar(color=0xc52620, number='7', type='stock') {
  const car = new THREE.Group();
 
  const paint = new THREE.MeshStandardMaterial({
-  color, metalness:.3, roughness:.38, side:THREE.DoubleSide
+  color, metalness:.22, roughness:.48
  });
  const glass = new THREE.MeshStandardMaterial({
-  color:0x142631, metalness:.25, roughness:.2, side:THREE.DoubleSide
+  color:0x263c48, metalness:.35, roughness:.22,
+  side:THREE.DoubleSide
  });
  const chrome = new THREE.MeshStandardMaterial({
-  color:0xaeb5b9, metalness:.8, roughness:.25
+  color:0x9da6aa, metalness:.8, roughness:.3
  });
- const black = new THREE.MeshStandardMaterial({
-  color:0x151719, roughness:.75
- });
+ const black = new THREE.MeshStandardMaterial({color:0x111315});
+ const rubber = materials.tire;
 
- // Build a rounded body from curved cross-sections.
- function loft(sections, material, segments=24) {
-  const vertices=[];
-  const indices=[];
+ function part(w,h,d,mat,x,y,z,bevel=.08) {
+  const shape=new THREE.Shape();
+  const a=w/2, b=h/2, r=Math.min(bevel,a*.8,b*.8);
+  shape.moveTo(-a+r,-b);
+  shape.lineTo(a-r,-b);
+  shape.quadraticCurveTo(a,-b,a,-b+r);
+  shape.lineTo(a,b-r);
+  shape.quadraticCurveTo(a,b,a-r,b);
+  shape.lineTo(-a+r,b);
+  shape.quadraticCurveTo(-a,b,-a,b-r);
+  shape.lineTo(-a,-b+r);
+  shape.quadraticCurveTo(-a,-b,-a+r,-b);
 
-  sections.forEach(([z,width,centerY,height])=>{
-   for(let j=0;j<segments;j++){
-    const a=j/segments*Math.PI*2;
-    const c=Math.cos(a);
-    const s=Math.sin(a);
-    const x=width*Math.sign(c)*Math.pow(Math.abs(c),.8);
-    const y=centerY+height*Math.sign(s)*Math.pow(Math.abs(s),.8);
-    vertices.push(x,y,z);
-   }
+  const geo=new THREE.ExtrudeGeometry(shape,{
+   depth:d, bevelEnabled:true, bevelSegments:2,
+   steps:1, bevelSize:.035, bevelThickness:.035
   });
-
-  for(let i=0;i<sections.length-1;i++){
-   for(let j=0;j<segments;j++){
-    const a=i*segments+j;
-    const b=i*segments+(j+1)%segments;
-    const c=(i+1)*segments+j;
-    const d=(i+1)*segments+(j+1)%segments;
-    indices.push(a,b,c,b,d,c);
-   }
-  }
-
-  const first=vertices.length/3;
-  vertices.push(0,sections[0][2],sections[0][0]);
-  const last=vertices.length/3;
-  const end=sections[sections.length-1];
-  vertices.push(0,end[2],end[0]);
-
-  for(let j=0;j<segments;j++){
-   indices.push(first,(j+1)%segments,j);
-   const a=(sections.length-1)*segments+j;
-   const b=(sections.length-1)*segments+(j+1)%segments;
-   indices.push(last,a,b);
-  }
-
-  const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',
-   new THREE.Float32BufferAttribute(vertices,3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-
-  const mesh=new THREE.Mesh(geometry,material);
+  geo.translate(0,0,-d/2);
+  const mesh=new THREE.Mesh(geo,mat);
+  mesh.position.set(x,y,z);
   mesh.castShadow=true;
   mesh.receiveShadow=true;
   car.add(mesh);
   return mesh;
  }
 
- function bar(a,b,r,material){
+ function bar(a,b,r,mat) {
   const start=new THREE.Vector3(...a);
   const end=new THREE.Vector3(...b);
-  const direction=end.clone().sub(start);
+  const dir=end.clone().sub(start);
   const mesh=new THREE.Mesh(
-   new THREE.CylinderGeometry(r,r,direction.length(),10),
-   material
+   new THREE.CylinderGeometry(r,r,dir.length(),10),mat
   );
   mesh.position.copy(start.add(end).multiplyScalar(.5));
   mesh.quaternion.setFromUnitVectors(
-   new THREE.Vector3(0,1,0),direction.normalize()
+   new THREE.Vector3(0,1,0),dir.normalize()
   );
   mesh.castShadow=true;
   car.add(mesh);
   return mesh;
  }
 
- // Sculpted lower Street Stock body.
- loft([
-  [-2.25,.72,1.12,.28],
-  [-2.05,.96,1.17,.39],
-  [-1.65,1.10,1.18,.43],
-  [-1.10,1.13,1.18,.43],
-  [0,1.12,1.17,.43],
-  [.95,1.12,1.17,.43],
-  [1.55,1.04,1.15,.39],
-  [2.05,.91,1.12,.32],
-  [2.25,.72,1.10,.25]
- ],paint);
-
- // Rounded cabin and sloping roofline.
- loft([
-  [-1.05,.78,1.67,.12],
-  [-.78,.78,1.91,.52],
-  [-.48,.75,2.08,.65],
-  [.25,.73,2.10,.65],
-  [.67,.76,1.99,.57],
-  [1.02,.81,1.62,.13]
- ],paint);
-
- // Dark curved window sections.
- loft([
-  [-.73,.786,1.94,.40],
-  [-.43,.765,2.09,.49],
-  [.20,.748,2.10,.49],
-  [.57,.765,2.00,.40]
- ],glass);
-
- // Roof panel.
- loft([
-  [-.48,.68,2.57,.07],
-  [-.30,.70,2.65,.08],
-  [.28,.69,2.65,.08],
-  [.49,.66,2.56,.07]
- ],paint);
-
- // Window frame and roll cage.
- for(const side of [-1,1]){
-  bar([side*.78,1.65,-.85],[side*.72,2.55,-.35],.045,chrome);
-  bar([side*.72,2.55,-.35],[side*.70,2.62,.3],.045,chrome);
-  bar([side*.70,2.62,.3],[side*.80,1.65,.95],.045,chrome);
-  bar([side*.76,1.8,-.65],[side*.76,1.8,.8],.025,chrome);
+ function panel(points,mat) {
+  const verts=[];
+  points.forEach(p=>verts.push(...p));
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',
+   new THREE.Float32BufferAttribute(verts,3));
+  const indices=[];
+  for(let i=1;i<points.length-1;i++) indices.push(0,i,i+1);
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,mat);
+  car.add(mesh);
+  return mesh;
  }
 
- bar([-.72,2.62,-.3],[.72,2.62,-.3],.045,chrome);
- bar([-.72,2.62,.3],[.72,2.62,.3],.045,chrome);
+ // Chassis and lower body
+ part(2.0,.35,4.1,black,0,.78,0);
+ part(2.18,.48,3.8,paint,0,1.08,0,.18);
 
- // Windshield frame.
- bar([-.72,1.72,-.91],[ -.58,2.45,-.52],.035,chrome);
- bar([.72,1.72,-.91],[.58,2.45,-.52],.035,chrome);
- bar([-.58,2.45,-.52],[.58,2.45,-.52],.035,chrome);
+ // Hood and rear deck
+ part(2.0,.22,1.65,paint,0,1.43,-1.32,.16);
+ part(1.95,.23,1.05,paint,0,1.40,1.62,.15);
 
- // Four wide racing tires and detailed rims.
+ // Rounded wheel arch fenders
+ for(const side of [-1,1]) {
+  for(const z of [-1.42,1.42]) {
+   const arch=new THREE.Mesh(
+    new THREE.TorusGeometry(.61,.13,10,32,Math.PI),
+    paint
+   );
+   arch.rotation.z=Math.PI;
+   arch.rotation.y=Math.PI/2;
+   arch.position.set(side*1.05,1.05,z);
+   car.add(arch);
+
+   const flare=part(.18,.22,1.18,paint,side*1.08,1.05,z,.09);
+   flare.rotation.z=side*.05;
+  }
+ }
+
+ // Cockpit roof supports: open side windows
+ const roofFront=[-.62,2.38,-.42];
+ const roofRear=[-.62,2.38,.48];
+
+ // Roll cage side pillars
+ for(const side of [-1,1]) {
+  bar([side*.82,1.48,-.92],
+      [side*.63,2.40,-.42],.055,chrome);
+  bar([side*.63,2.40,-.42],
+      [side*.65,2.48,.48],.055,chrome);
+  bar([side*.65,2.48,.48],
+      [side*.82,1.48,.96],.055,chrome);
+
+  // Window lower rails
+  bar([side*.82,1.55,-.88],
+      [side*.82,1.55,.9],.045,black);
+
+  // Window net straps
+  for(let i=0;i<5;i++) {
+   const z=-.72+i*.36;
+   bar([side*.84,1.65,z],
+       [side*.69,2.27,z],.018,chrome);
+  }
+ }
+
+ // Roof panel
+ part(1.32,.13,1.15,paint,0,2.49,.03,.12);
+
+ // Windshield: separate slanted glass panel
+ panel([
+  [-.65,1.69,-.94],
+  [.65,1.69,-.94],
+  [.59,2.32,-.48],
+  [-.59,2.32,-.48]
+ ],glass);
+
+ // Rear window
+ panel([
+  [-.59,2.32,.55],
+  [.59,2.32,.55],
+  [.65,1.68,.99],
+  [-.65,1.68,.99]
+ ],glass);
+
+ // Window frames
+ bar([-.65,1.69,-.94],[.65,1.69,-.94],.035,chrome);
+ bar([-.59,2.32,-.48],[.59,2.32,-.48],.035,chrome);
+ bar([-.59,2.32,.55],[.59,2.32,.55],.035,chrome);
+
+ // Dashboard and driver's seat
+ part(1.35,.12,.28,black,0,1.65,-.55);
+ part(.48,.65,.48,black,0,1.60,.25,.12);
+ part(.55,.10,.48,black,0,1.28,.42,.08);
+
+ // Steering wheel
+ const steering=new THREE.Mesh(
+  new THREE.TorusGeometry(.22,.025,8,24),chrome
+ );
+ steering.position.set(0,1.85,-.48);
+ steering.rotation.x=.35;
+ car.add(steering);
+
+ // Racing tires and rims
  const wheels=[];
- for(const x of [-1.18,1.18]){
-  for(const z of [-1.42,1.42]){
+ for(const x of [-1.19,1.19]) {
+  for(const z of [-1.42,1.42]) {
    const wheel=new THREE.Group();
-   wheel.position.set(x,.67,z);
+   wheel.position.set(x,.66,z);
 
    const tire=new THREE.Mesh(
-    new THREE.CylinderGeometry(.57,.57,.42,32),
-    materials.tire
+    new THREE.CylinderGeometry(.57,.57,.42,32),rubber
    );
    tire.rotation.z=Math.PI/2;
    tire.castShadow=true;
    wheel.add(tire);
 
    const rim=new THREE.Mesh(
-    new THREE.CylinderGeometry(.32,.32,.44,24),
-    chrome
+    new THREE.CylinderGeometry(.32,.32,.44,24),chrome
    );
    rim.rotation.z=Math.PI/2;
    wheel.add(rim);
 
    const hub=new THREE.Mesh(
-    new THREE.CylinderGeometry(.12,.12,.47,16),
-    black
+    new THREE.CylinderGeometry(.12,.12,.46,16),black
    );
    hub.rotation.z=Math.PI/2;
    wheel.add(hub);
 
-   for(let i=0;i<8;i++){
-    const angle=i*Math.PI/4;
-    const spoke=bar(
-     [0,Math.cos(angle)*.12,Math.sin(angle)*.12],
-     [0,Math.cos(angle)*.29,Math.sin(angle)*.29],
-     .025,black
-    );
-    wheel.add(spoke);
+   for(let i=0;i<8;i++) {
+    const a=i*Math.PI/4;
+    bar([0,Math.cos(a)*.12,Math.sin(a)*.12],
+        [0,Math.cos(a)*.29,Math.sin(a)*.29],
+        .022,black);
    }
 
    car.add(wheel);
@@ -389,35 +403,29 @@ function makeCar(color=0xc52620, number='7', type='stock') {
   }
  }
 
- // Front grille and bumpers.
- const grille=new THREE.Mesh(
-  new THREE.BoxGeometry(1.15,.27,.08),black
- );
- grille.position.set(0,1.13,-2.23);
- car.add(grille);
+ // Front grille
+ part(1.05,.25,.08,black,0,1.15,-2.02,.04);
+ for(let i=-4;i<=4;i++) {
+  part(.025,.19,.025,chrome,i*.115,1.15,-2.08,.01);
+ }
 
- bar([-1.25,.77,-2.27],[1.25,.77,-2.27],.09,chrome);
- bar([-1.2,.77,2.25],[1.2,.77,2.25],.09,chrome);
+ // Bumpers
+ bar([-1.23,.76,-2.12],[1.23,.76,-2.12],.09,chrome);
+ bar([-1.23,.76,2.10],[1.23,.76,2.10],.09,chrome);
 
- // Rear spoiler with supports.
- bar([-.78,1.55,1.72],[-.78,2.05,2.02],.055,chrome);
- bar([.78,1.55,1.72],[.78,2.05,2.02],.055,chrome);
+ // Spoiler
+ bar([-.75,1.55,1.72],[-.75,1.98,2.00],.05,chrome);
+ bar([.75,1.55,1.72],[.75,1.98,2.00],.05,chrome);
+ part(2.05,.11,.62,black,0,2.02,2.02,.04);
 
- const spoiler=new THREE.Mesh(
-  new THREE.BoxGeometry(2.15,.10,.65),black
- );
- spoiler.position.set(0,2.07,2.02);
- spoiler.rotation.x=-.08;
- car.add(spoiler);
-
- // Racing number panels.
+ // Number graphics
  const canvas=document.createElement('canvas');
  canvas.width=256;
  canvas.height=256;
  const ctx=canvas.getContext('2d');
- ctx.fillStyle='#f2eee3';
+ ctx.fillStyle='#f4f0e8';
  ctx.fillRect(0,0,256,256);
- ctx.fillStyle='#101010';
+ ctx.fillStyle='#111';
  ctx.font='bold 175px Arial';
  ctx.textAlign='center';
  ctx.textBaseline='middle';
@@ -428,36 +436,35 @@ function makeCar(color=0xc52620, number='7', type='stock') {
   map:texture,side:THREE.DoubleSide
  });
 
- for(const side of [-1,1]){
+ for(const side of [-1,1]) {
   const plate=new THREE.Mesh(
-   new THREE.PlaneGeometry(.85,.7),numberMat
+   new THREE.PlaneGeometry(.82,.68),numberMat
   );
-  plate.position.set(side*1.125,1.4,.1);
+  plate.position.set(side*1.105,1.38,.05);
   plate.rotation.y=side*Math.PI/2;
   car.add(plate);
  }
 
- // Headlights and tail lamps.
- for(const x of [-.78,.78]){
+ // Lights
+ for(const x of [-.78,.78]) {
   const head=new THREE.Mesh(
-   new THREE.CircleGeometry(.14,20),
+   new THREE.CircleGeometry(.13,20),
    new THREE.MeshBasicMaterial({color:0xfff0c9})
   );
-  head.position.set(x,1.35,-2.18);
+  head.position.set(x,1.35,-2.08);
   car.add(head);
 
   const tail=new THREE.Mesh(
-   new THREE.CircleGeometry(.12,20),
-   new THREE.MeshBasicMaterial({color:0xff2424})
+   new THREE.CircleGeometry(.11,20),
+   new THREE.MeshBasicMaterial({color:0xff2525})
   );
-  tail.position.set(x,1.35,2.05);
+  tail.position.set(x,1.32,2.00);
   car.add(tail);
  }
 
  car.userData.wheels=wheels;
  car.userData.paint=paint;
  car.userData.damage=0;
-
  return car;
 }
 
