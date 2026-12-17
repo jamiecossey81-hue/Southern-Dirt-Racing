@@ -792,37 +792,80 @@ for (const side of [-1, 1]) {
 }
 
 
+
 // =====================================================
-// TREES
+// REALISTIC TRACKSIDE TREES
 // =====================================================
 
 const trunkMat = new THREE.MeshStandardMaterial({
-  color: 0x48301e
+  color: 0x49301f,
+  roughness: 1
 });
 
-const leafMat = new THREE.MeshStandardMaterial({
-  color: 0x24472b
-});
+const leafMats = [
+  new THREE.MeshStandardMaterial({ color: 0x24472b, roughness: 1 }),
+  new THREE.MeshStandardMaterial({ color: 0x315a32, roughness: 1 }),
+  new THREE.MeshStandardMaterial({ color: 0x1b3924, roughness: 1 }),
+  new THREE.MeshStandardMaterial({ color: 0x49663a, roughness: 1 })
+];
 
-for (let i = 0; i < 140; i++) {
+for (let i = 0; i < 100; i++) {
   const t = Math.random() * Math.PI * 2;
-  const p = oval(t, 115 + Math.random() * 75);
+  const distance = 115 + Math.random() * 75;
+  const p = oval(t, distance);
 
+  const height = 3.5 + Math.random() * 2.5;
+  const width = 0.25 + Math.random() * 0.2;
+  const foliage = 4 + Math.random() * 2.5;
+
+  // Tree trunk
   const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(.3, .45, 4, 8),
+    new THREE.CylinderGeometry(
+      width * 0.7,
+      width,
+      height,
+      8
+    ),
     trunkMat
   );
 
-  trunk.position.set(p.x, 2, p.z);
+  trunk.position.set(p.x, height / 2, p.z);
+  trunk.castShadow = true;
   scene.add(trunk);
 
+  // Main foliage
   const leaves = new THREE.Mesh(
-    new THREE.ConeGeometry(4, 11, 8),
-    leafMat
+    new THREE.ConeGeometry(foliage, height * 2.2, 9),
+    leafMats[i % leafMats.length]
   );
 
-  leaves.position.set(p.x, 8, p.z);
+  leaves.position.set(
+    p.x,
+    height + foliage * 0.65,
+    p.z
+  );
+
+  leaves.rotation.y = Math.random() * Math.PI;
+  leaves.castShadow = true;
   scene.add(leaves);
+
+  // Extra foliage clusters
+  for (let j = 0; j < 3; j++) {
+    const cluster = new THREE.Mesh(
+      new THREE.SphereGeometry(foliage * 0.48, 8, 7),
+      leafMats[(i + j + 1) % leafMats.length]
+    );
+
+    cluster.position.set(
+      p.x + (Math.random() - 0.5) * 3,
+      height + foliage * 0.7 + (Math.random() - 0.5) * 3,
+      p.z + (Math.random() - 0.5) * 3
+    );
+
+    cluster.scale.y = 1.2;
+    cluster.castShadow = true;
+    scene.add(cluster);
+  }
 }
 
 
