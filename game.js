@@ -272,34 +272,101 @@ for (let i = 0; i < 18; i++) {
   scene.add(stripe);
 }
 
+
 // =====================================================
-// BANKED DIRT TRACK SURFACE
+// REALISTIC BANKED DIRT TRACK SURFACE
 // =====================================================
 
-function makeTrackSurface(inner, outer, material) {
+function smoothTrack(a, b, x) {
+  const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+function makeTrackSurface(inner, outer, material, options = {}) {
   const vertices = [];
   const uvs = [];
   const indices = [];
+  const colors = [];
 
-  const steps = 400;
-  const across = 28;
+  const steps = 800;
+  const across = 80;
+
+  const baseColor = new THREE.Color(
+    options.color || 0xffffff
+  );
 
   for (let i = 0; i <= steps; i++) {
     const t = i / steps * Math.PI * 2;
 
     for (let j = 0; j <= across; j++) {
-      const offset = inner + (outer - inner) * j / across;
+      const fraction = j / across;
+      const offset = inner + (outer - inner) * fraction;
+
       const p = oval(t, offset);
+
+      // Raised outside cushion
+      const cushion =
+        smoothTrack(13.5, 15.5, offset) *
+        (1 - smoothTrack(17, 20, offset)) *
+        0.32;
+
+      // Natural packed-clay banking
+      let height = trackHeight(offset) + cushion;
+
+      // Slight natural surface variation
+      const roughness =
+        Math.sin(t * 95 + offset * 13) * 0.012 +
+        Math.sin(t * 170 - offset * 22) * 0.006;
+
+      height += roughness;
 
       vertices.push(
         p.x,
-        trackHeight(offset),
+        height,
         p.z
       );
 
       uvs.push(
-        i / steps * 16,
-        j / across * 4
+        i / steps * 30,
+        fraction * 8
+      );
+
+      // Natural clay color variation
+      let variation =
+        0.94 +
+        Math.sin(t * 110 + offset * 8) * 0.025 +
+        Math.sin(t * 230 - offset * 19) * 0.018;
+
+      // Darker packed racing grooves
+      const grooves = [-9, -5, -1, 3, 7, 11];
+
+      for (const groove of grooves) {
+        const distance = Math.abs(offset - groove);
+        const strength = Math.exp(
+          -(distance * distance) / 0.75
+        );
+
+        variation -= strength * 0.12;
+      }
+
+      // Darker outside racing cushion
+      const cushionDark =
+        smoothTrack(14, 15.5, offset) *
+        (1 - smoothTrack(17, 19, offset));
+
+      variation -= cushionDark * 0.08;
+
+      // Subtle random-looking dirt variation
+      variation +=
+        Math.sin(i * 12.9898 + j * 78.233) * 0.012;
+
+      const vertexColor = baseColor.clone();
+      vertexColor.multiplyScalar(variation);
+
+      colors.push(
+        vertexColor.r,
+        vertexColor.g,
+        vertexColor.b
       );
     }
   }
@@ -318,29 +385,57 @@ function makeTrackSurface(inner, outer, material) {
   const geo = new THREE.BufferGeometry();
 
   geo.setAttribute(
-    'position',
+    "position",
     new THREE.Float32BufferAttribute(vertices, 3)
   );
 
   geo.setAttribute(
-    'uv',
+    "uv",
     new THREE.Float32BufferAttribute(uvs, 2)
+  );
+
+  geo.setAttribute(
+    "color",
+    new THREE.Float32BufferAttribute(colors, 3)
   );
 
   geo.setIndex(indices);
   geo.computeVertexNormals();
 
-  const mesh = new THREE.Mesh(geo, material);
+  const trackMaterial = material.clone();
+  trackMaterial.vertexColors = true;
+  trackMaterial.roughness = 1;
+  trackMaterial.metalness = 0;
+
+  const mesh = new THREE.Mesh(geo, trackMaterial);
+
   mesh.receiveShadow = true;
   mesh.castShadow = true;
+
   scene.add(mesh);
+
+  return mesh;
 }
 
-makeTrackSurface(-16, 16, mat.clay);
+// Main racing surface
+makeTrackSurface(-16, 16, mat.clay, {
+  color: 0xc07848
+});
 
-// Inner and outer dirt shoulders
-makeTrackSurface(-19, -16, mat.darkDirt);
-makeTrackSurface(16, 20, mat.dirt);
+// Inner packed dirt shoulder
+makeTrackSurface(-19, -16, mat.darkDirt, {
+  color: 0x805139
+});
+
+// Outside loose dirt shoulder
+makeTrackSurface(16, 20, mat.dirt, {
+  color: 0x9c6845
+});
+
+// Raised outside cushion
+makeTrackSurface(19, 22, mat.darkDirt, {
+  color: 0x70442f
+});
 
 // =====================================================
 // CLAY GROOVES AND TIRE MARKS
