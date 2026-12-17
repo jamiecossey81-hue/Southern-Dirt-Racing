@@ -624,51 +624,173 @@ for (let i = 0; i < 10; i++) {
   scene.add(line);
 }
 
+
 // =====================================================
-// GRANDSTANDS
+// REALISTIC DIRT SPEEDWAY GRANDSTANDS
 // =====================================================
 
-const standMat = new THREE.MeshStandardMaterial({
-  color: 0x69747c,
-  metalness: .25,
-  roughness: .7
+const standSteel = new THREE.MeshStandardMaterial({
+  color: 0x414950,
+  metalness: 0.65,
+  roughness: 0.55
 });
 
-const seatMat = new THREE.MeshStandardMaterial({
-  color: 0x9d2520,
-  roughness: .75
+const standConcrete = new THREE.MeshStandardMaterial({
+  color: 0x777b7c,
+  roughness: 0.9
 });
+
+const standSeats = [
+  new THREE.MeshStandardMaterial({ color: 0xb51f27, roughness: 0.8 }),
+  new THREE.MeshStandardMaterial({ color: 0x263e62, roughness: 0.8 }),
+  new THREE.MeshStandardMaterial({ color: 0x9c9c95, roughness: 0.8 })
+];
+
+const standRoof = new THREE.MeshStandardMaterial({
+  color: 0x343c43,
+  metalness: 0.55,
+  roughness: 0.65,
+  side: THREE.DoubleSide
+});
+
+function standBox(w, h, d, material, x, y, z) {
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(w, h, d),
+    material
+  );
+
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+
+  return mesh;
+}
 
 for (const side of [-1, 1]) {
-  for (let i = 0; i < 34; i++) {
-    const x = -82 + i * 5;
-    const z = side * 83;
 
-    const stand = new THREE.Mesh(
-      new THREE.BoxGeometry(4.8, 7, 15),
-      standMat
+  const standZ = side * 88;
+
+  // Main concrete foundation
+  standBox(
+    174, 1.2, 20,
+    standConcrete,
+    0, 0.6, standZ
+  );
+
+  // Steel support framework
+  for (let i = 0; i < 18; i++) {
+    const x = -83 + i * 9.7;
+
+    standBox(
+      0.5, 9, 0.5,
+      standSteel,
+      x, 4.5, standZ
     );
 
-    stand.position.set(x, 3.5, z);
-    stand.castShadow = true;
-    scene.add(stand);
+    standBox(
+      0.4, 0.4, 17,
+      standSteel,
+      x, 1.5, standZ
+    );
+  }
 
-    for (let row = 0; row < 5; row++) {
-      const seat = new THREE.Mesh(
-        new THREE.BoxGeometry(4.3, .2, .9),
-        seatMat
+  // Elevated seating platforms
+  for (let row = 0; row < 9; row++) {
+    const y = 1.5 + row * 0.85;
+    const z = standZ + side * row * 1.55;
+
+    standBox(
+      174, 0.45, 1.5,
+      standConcrete,
+      0, y, z
+    );
+
+    // Individual seating sections
+    for (let section = 0; section < 34; section++) {
+      const x = -82 + section * 5;
+
+      const seatMaterial =
+        standSeats[section % standSeats.length];
+
+      standBox(
+        4.1, 0.35, 0.75,
+        seatMaterial,
+        x, y + 0.35, z
       );
 
-      seat.position.set(
-        x,
-        1 + row * 1.1,
-        z + side * row * 1.2
+      // Seat backs
+      standBox(
+        4.1, 0.65, 0.16,
+        seatMaterial,
+        x, y + 0.75, z - side * 0.32
       );
-
-      scene.add(seat);
     }
   }
+
+  // Front safety railings
+  for (let i = 0; i < 35; i++) {
+    const x = -84 + i * 4.9;
+
+    standBox(
+      0.12, 1.2, 0.12,
+      standSteel,
+      x, 3, standZ - side * 1.5
+    );
+  }
+
+  // Long handrails
+  for (let row = 0; row < 3; row++) {
+    const rail = standBox(
+      174, 0.12, 0.12,
+      standSteel,
+      0,
+      3 + row * 2.5,
+      standZ - side * (2 + row * 3)
+    );
+  }
+
+  // Roof support columns
+  for (let i = 0; i < 9; i++) {
+    const x = -82 + i * 20.5;
+
+    standBox(
+      0.7, 15, 0.7,
+      standSteel,
+      x, 7.5, standZ + side * 15
+    );
+
+    standBox(
+      0.7, 0.7, 24,
+      standSteel,
+      x, 14.8, standZ + side * 7
+    );
+  }
+
+  // Covered grandstand roof
+  const roof = new THREE.Mesh(
+    new THREE.BoxGeometry(180, 0.8, 27),
+    standRoof
+  );
+
+  roof.position.set(
+    0,
+    15.8,
+    standZ + side * 8
+  );
+
+  roof.castShadow = true;
+  roof.receiveShadow = true;
+  scene.add(roof);
+
+  // Roof edge fascia
+  standBox(
+    180, 1.1, 0.5,
+    standSteel,
+    0, 15.2, standZ + side * 21
+  );
 }
+
 
 // =====================================================
 // TREES
