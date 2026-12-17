@@ -209,127 +209,143 @@ function makeCar(color=0xc52620, number='7', type='stock') {
  const car = new THREE.Group();
 
  const paint = new THREE.MeshStandardMaterial({
-  color, metalness:0.3, roughness:0.4
+  color, metalness:.3, roughness:.38, side:THREE.DoubleSide
  });
- const dark = new THREE.MeshStandardMaterial({color:0x17191b,roughness:.8});
- const glass = new THREE.MeshStandardMaterial({color:0x172b36,metalness:.3,roughness:.25});
- const chrome = new THREE.MeshStandardMaterial({color:0x9da4a8,metalness:.8,roughness:.25});
- const rubber = materials.tire;
+ const glass = new THREE.MeshStandardMaterial({
+  color:0x142631, metalness:.25, roughness:.2, side:THREE.DoubleSide
+ });
+ const chrome = new THREE.MeshStandardMaterial({
+  color:0xaeb5b9, metalness:.8, roughness:.25
+ });
+ const black = new THREE.MeshStandardMaterial({
+  color:0x151719, roughness:.75
+ });
 
- function panel(points, material) {
-  const shape = new THREE.Shape();
-  shape.moveTo(points[0][0],points[0][1]);
-  for(let i=1;i<points.length;i++) shape.lineTo(points[i][0],points[i][1]);
-  shape.closePath();
-  const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape),material);
-  mesh.castShadow=true;
-  mesh.receiveShadow=true;
-  car.add(mesh);
-  return mesh;
- }
+ // Build a rounded body from curved cross-sections.
+ function loft(sections, material, segments=24) {
+  const vertices=[];
+  const indices=[];
 
- function roundedPart(w,h,d,mat,x,y,z,r=.15) {
-  const mesh=new THREE.Mesh(
-   new THREE.BoxGeometry(w,h,d,4,2,6),mat
-  );
-  mesh.position.set(x,y,z);
-  mesh.castShadow=true;
-  mesh.receiveShadow=true;
-  car.add(mesh);
-  return mesh;
- }
+  sections.forEach(([z,width,centerY,height])=>{
+   for(let j=0;j<segments;j++){
+    const a=j/segments*Math.PI*2;
+    const c=Math.cos(a);
+    const s=Math.sin(a);
+    const x=width*Math.sign(c)*Math.pow(Math.abs(c),.8);
+    const y=centerY+height*Math.sign(s)*Math.pow(Math.abs(s),.8);
+    vertices.push(x,y,z);
+   }
+  });
 
- // Main chassis
- roundedPart(2.05,.42,4.1,dark,0,.75,0);
-
- // Lower body with curved fender-like wheel sections
- roundedPart(2.25,.48,3.9,paint,0,1.08,0);
-
- // Hood with tapered front
- const hood = new THREE.Mesh(
-  new THREE.BoxGeometry(2.05,.28,1.65,6,2,8),
-  paint
- );
- hood.position.set(0,1.48,-1.35);
- hood.rotation.x=-.035;
- hood.castShadow=true;
- car.add(hood);
-
- // Rear deck
- roundedPart(2.05,.3,1.05,paint,0,1.45,1.65);
-
- // Sloped roof and cabin
- const roofShape=new THREE.BufferGeometry();
- const roofVertices=new Float32Array([
-  -.78,1.65,-.95, .78,1.65,-.95,
-  -.65,2.55,-.28, .65,2.55,-.28,
-  -.65,2.55,.55, .65,2.55,.55,
-  -.78,1.65,1.0, .78,1.65,1.0
- ]);
- roofShape.setAttribute('position',new THREE.BufferAttribute(roofVertices,3));
- roofShape.setIndex([
-  0,1,2,1,3,2,
-  2,3,4,3,5,4,
-  4,5,6,5,7,6,
-  0,2,6,2,4,6,
-  1,7,3,3,7,5
- ]);
- roofShape.computeVertexNormals();
- const cabin=new THREE.Mesh(roofShape,paint);
- cabin.material.side=THREE.DoubleSide;
- cabin.castShadow=true;
- car.add(cabin);
-
- // Windshield and rear glass
- const windshield=panel([
-  [-.7,1.7], [.7,1.7], [.6,2.45], [-.6,2.45]
- ],glass);
- windshield.position.z=-.88;
- windshield.rotation.y=0;
-
- const rearWindow=panel([
-  [-.6,2.45], [.6,2.45], [.7,1.7], [-.7,1.7]
- ],glass);
- rearWindow.position.z=.91;
-
- // Side window openings
- for(const side of [-1,1]){
-  const sideWindow=new THREE.Mesh(
-   new THREE.PlaneGeometry(1.55,.55),
-   glass
-  );
-  sideWindow.position.set(side*.79,2.05,.05);
-  sideWindow.rotation.y=side*Math.PI/2;
-  car.add(sideWindow);
-
-  // Window frame bars
-  for(let z of [-.85,.85]){
-   const bar=roundedPart(.09,.85,.09,chrome,side*.82,2.1,z);
-   bar.scale.set(.7,1,.7);
+  for(let i=0;i<sections.length-1;i++){
+   for(let j=0;j<segments;j++){
+    const a=i*segments+j;
+    const b=i*segments+(j+1)%segments;
+    const c=(i+1)*segments+j;
+    const d=(i+1)*segments+(j+1)%segments;
+    indices.push(a,b,c,b,d,c);
+   }
   }
+
+  const first=vertices.length/3;
+  vertices.push(0,sections[0][2],sections[0][0]);
+  const last=vertices.length/3;
+  const end=sections[sections.length-1];
+  vertices.push(0,end[2],end[0]);
+
+  for(let j=0;j<segments;j++){
+   indices.push(first,(j+1)%segments,j);
+   const a=(sections.length-1)*segments+j;
+   const b=(sections.length-1)*segments+(j+1)%segments;
+   indices.push(last,a,b);
+  }
+
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',
+   new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.castShadow=true;
+  mesh.receiveShadow=true;
+  car.add(mesh);
+  return mesh;
  }
 
- // Roof
- roundedPart(1.38,.13,1.15,paint,0,2.58,.12);
-
- // Front fenders
- for(const side of [-1,1]){
-  const fender=new THREE.Mesh(
-   new THREE.CylinderGeometry(.68,.68,.16,32,1,true,0,Math.PI),
-   paint
+ function bar(a,b,r,material){
+  const start=new THREE.Vector3(...a);
+  const end=new THREE.Vector3(...b);
+  const direction=end.clone().sub(start);
+  const mesh=new THREE.Mesh(
+   new THREE.CylinderGeometry(r,r,direction.length(),10),
+   material
   );
-  fender.rotation.z=Math.PI/2;
-  fender.rotation.y=Math.PI;
-  fender.position.set(side*1.04,1.13,-1.3);
-  fender.castShadow=true;
-  car.add(fender);
-
-  const rearFender=fender.clone();
-  rearFender.position.z=1.35;
-  car.add(rearFender);
+  mesh.position.copy(start.add(end).multiplyScalar(.5));
+  mesh.quaternion.setFromUnitVectors(
+   new THREE.Vector3(0,1,0),direction.normalize()
+  );
+  mesh.castShadow=true;
+  car.add(mesh);
+  return mesh;
  }
 
- // Detailed racing wheels
+ // Sculpted lower Street Stock body.
+ loft([
+  [-2.25,.72,1.12,.28],
+  [-2.05,.96,1.17,.39],
+  [-1.65,1.10,1.18,.43],
+  [-1.10,1.13,1.18,.43],
+  [0,1.12,1.17,.43],
+  [.95,1.12,1.17,.43],
+  [1.55,1.04,1.15,.39],
+  [2.05,.91,1.12,.32],
+  [2.25,.72,1.10,.25]
+ ],paint);
+
+ // Rounded cabin and sloping roofline.
+ loft([
+  [-1.05,.78,1.67,.12],
+  [-.78,.78,1.91,.52],
+  [-.48,.75,2.08,.65],
+  [.25,.73,2.10,.65],
+  [.67,.76,1.99,.57],
+  [1.02,.81,1.62,.13]
+ ],paint);
+
+ // Dark curved window sections.
+ loft([
+  [-.73,.786,1.94,.40],
+  [-.43,.765,2.09,.49],
+  [.20,.748,2.10,.49],
+  [.57,.765,2.00,.40]
+ ],glass);
+
+ // Roof panel.
+ loft([
+  [-.48,.68,2.57,.07],
+  [-.30,.70,2.65,.08],
+  [.28,.69,2.65,.08],
+  [.49,.66,2.56,.07]
+ ],paint);
+
+ // Window frame and roll cage.
+ for(const side of [-1,1]){
+  bar([side*.78,1.65,-.85],[side*.72,2.55,-.35],.045,chrome);
+  bar([side*.72,2.55,-.35],[side*.70,2.62,.3],.045,chrome);
+  bar([side*.70,2.62,.3],[side*.80,1.65,.95],.045,chrome);
+  bar([side*.76,1.8,-.65],[side*.76,1.8,.8],.025,chrome);
+ }
+
+ bar([-.72,2.62,-.3],[.72,2.62,-.3],.045,chrome);
+ bar([-.72,2.62,.3],[.72,2.62,.3],.045,chrome);
+
+ // Windshield frame.
+ bar([-.72,1.72,-.91],[ -.58,2.45,-.52],.035,chrome);
+ bar([.72,1.72,-.91],[.58,2.45,-.52],.035,chrome);
+ bar([-.58,2.45,-.52],[.58,2.45,-.52],.035,chrome);
+
+ // Four wide racing tires and detailed rims.
  const wheels=[];
  for(const x of [-1.18,1.18]){
   for(const z of [-1.42,1.42]){
@@ -337,31 +353,34 @@ function makeCar(color=0xc52620, number='7', type='stock') {
    wheel.position.set(x,.67,z);
 
    const tire=new THREE.Mesh(
-    new THREE.CylinderGeometry(.58,.58,.36,32),
-    rubber
+    new THREE.CylinderGeometry(.57,.57,.42,32),
+    materials.tire
    );
    tire.rotation.z=Math.PI/2;
    tire.castShadow=true;
    wheel.add(tire);
 
    const rim=new THREE.Mesh(
-    new THREE.CylinderGeometry(.34,.34,.39,24),
+    new THREE.CylinderGeometry(.32,.32,.44,24),
     chrome
    );
    rim.rotation.z=Math.PI/2;
    wheel.add(rim);
 
-   const center=new THREE.Mesh(
-    new THREE.CylinderGeometry(.12,.12,.42,16),
-    dark
+   const hub=new THREE.Mesh(
+    new THREE.CylinderGeometry(.12,.12,.47,16),
+    black
    );
-   center.rotation.z=Math.PI/2;
-   wheel.add(center);
+   hub.rotation.z=Math.PI/2;
+   wheel.add(hub);
 
-   for(let j=0;j<8;j++){
-    const a=j*Math.PI/4;
-    const spoke=roundedPart(.035,.035,.48,chrome,0,0,0);
-    spoke.position.set(0,Math.cos(a)*.23,Math.sin(a)*.23);
+   for(let i=0;i<8;i++){
+    const angle=i*Math.PI/4;
+    const spoke=bar(
+     [0,Math.cos(angle)*.12,Math.sin(angle)*.12],
+     [0,Math.cos(angle)*.29,Math.sin(angle)*.29],
+     .025,black
+    );
     wheel.add(spoke);
    }
 
@@ -370,68 +389,81 @@ function makeCar(color=0xc52620, number='7', type='stock') {
   }
  }
 
- // Front grille
- roundedPart(1.0,.28,.08,dark,0,1.18,-2.05);
- for(let i=-4;i<=4;i++){
-  roundedPart(.035,.2,.025,chrome,i*.12,1.18,-2.1);
- }
+ // Front grille and bumpers.
+ const grille=new THREE.Mesh(
+  new THREE.BoxGeometry(1.15,.27,.08),black
+ );
+ grille.position.set(0,1.13,-2.23);
+ car.add(grille);
 
- // Front bumper
- roundedPart(2.5,.18,.2,chrome,0,.77,-2.18);
- // Rear bumper
- roundedPart(2.45,.18,.2,chrome,0,.77,2.13);
+ bar([-1.25,.77,-2.27],[1.25,.77,-2.27],.09,chrome);
+ bar([-1.2,.77,2.25],[1.2,.77,2.25],.09,chrome);
 
- // Racing spoiler
- roundedPart(2.15,.12,.65,dark,0,1.95,2.02);
- for(const x of [-.75,.75]){
-  roundedPart(.08,.48,.08,chrome,x,1.75,1.95);
- }
+ // Rear spoiler with supports.
+ bar([-.78,1.55,1.72],[-.78,2.05,2.02],.055,chrome);
+ bar([.78,1.55,1.72],[.78,2.05,2.02],.055,chrome);
 
- // Headlights and tail lights
- for(const x of [-.78,.78]){
-  const lamp=new THREE.Mesh(
-   new THREE.CircleGeometry(.16,24),
-   new THREE.MeshBasicMaterial({color:0xfff2cf})
-  );
-  lamp.position.set(x,1.45,-2.1);
-  car.add(lamp);
+ const spoiler=new THREE.Mesh(
+  new THREE.BoxGeometry(2.15,.10,.65),black
+ );
+ spoiler.position.set(0,2.07,2.02);
+ spoiler.rotation.x=-.08;
+ car.add(spoiler);
 
-  const tail=new THREE.Mesh(
-   new THREE.CircleGeometry(.12,16),
-   new THREE.MeshBasicMaterial({color:0xe52c20})
-  );
-  tail.position.set(x,1.3,2.02);
-  tail.rotation.y=Math.PI;
-  car.add(tail);
- }
-
- // Number plate texture
+ // Racing number panels.
  const canvas=document.createElement('canvas');
  canvas.width=256;
  canvas.height=256;
  const ctx=canvas.getContext('2d');
- ctx.fillStyle='#f3f0e7';
+ ctx.fillStyle='#f2eee3';
  ctx.fillRect(0,0,256,256);
- ctx.fillStyle='#111111';
- ctx.font='bold 180px Arial';
+ ctx.fillStyle='#101010';
+ ctx.font='bold 175px Arial';
  ctx.textAlign='center';
  ctx.textBaseline='middle';
  ctx.fillText(number,128,132);
+
  const texture=new THREE.CanvasTexture(canvas);
- const numberMat=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});
+ const numberMat=new THREE.MeshBasicMaterial({
+  map:texture,side:THREE.DoubleSide
+ });
 
  for(const side of [-1,1]){
-  const plate=new THREE.Mesh(new THREE.PlaneGeometry(.9,.75),numberMat);
-  plate.position.set(side*1.14,1.48,.05);
+  const plate=new THREE.Mesh(
+   new THREE.PlaneGeometry(.85,.7),numberMat
+  );
+  plate.position.set(side*1.125,1.4,.1);
   plate.rotation.y=side*Math.PI/2;
   car.add(plate);
+ }
+
+ // Headlights and tail lamps.
+ for(const x of [-.78,.78]){
+  const head=new THREE.Mesh(
+   new THREE.CircleGeometry(.14,20),
+   new THREE.MeshBasicMaterial({color:0xfff0c9})
+  );
+  head.position.set(x,1.35,-2.18);
+  car.add(head);
+
+  const tail=new THREE.Mesh(
+   new THREE.CircleGeometry(.12,20),
+   new THREE.MeshBasicMaterial({color:0xff2424})
+  );
+  tail.position.set(x,1.35,2.05);
+  car.add(tail);
  }
 
  car.userData.wheels=wheels;
  car.userData.paint=paint;
  car.userData.damage=0;
+
  return car;
 }
+
+
+
+
 
 // Water truck
 function makeTruck(){
