@@ -783,7 +783,7 @@ for (const side of [-1, 1]) {
         standSeats[section % standSeats.length];
 
       standBox(
-        4.1, 0.35, 0.75,
+        8.4, 0.35, 0.75,
         seatMaterial,
         x, y + 0.35, z
       );
