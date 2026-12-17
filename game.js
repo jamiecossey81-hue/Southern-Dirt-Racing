@@ -101,6 +101,40 @@ outerWall.scale.set(1, 0.69, 1);
 outerWall.castShadow = true;
 scene.add(outerWall);
 
+const signBoard = new THREE.Mesh(
+  new THREE.BoxGeometry(12, 3, 0.5),
+  new THREE.MeshStandardMaterial({
+    color: 0x171717,
+    roughness: 0.7
+  })
+);
+
+signBoard.position.set(0, 5, 31);
+scene.add(signBoard);
+
+const signText = new THREE.Mesh(
+  new THREE.BoxGeometry(10, 1.1, 0.08),
+  new THREE.MeshStandardMaterial({
+    color: 0xffcc33,
+    emissive: 0x553300
+  })
+);
+
+signText.position.set(0, 5, 30.7);
+scene.add(signText);
+
+const signPosts = [-5, 5];
+
+for (const x of signPosts) {
+  const post = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.2, 0.2, 5, 8),
+    poleMaterial
+  );
+
+  post.position.set(x, 2.5, 31);
+  scene.add(post);
+}
+
 const fenceMaterial = new THREE.MeshStandardMaterial({
   color: 0x777777,
   metalness: 0.65
