@@ -289,7 +289,7 @@ function makeTrackSurface(inner, outer, material, options = {}) {
   const colors = [];
 
   const steps = 440;
-  const across = 80;
+  const across = 42;
 
   const baseColor = new THREE.Color(
     options.color || 0xffffff
