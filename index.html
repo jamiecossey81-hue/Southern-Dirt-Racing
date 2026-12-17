@@ -1,96 +1,71 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#111820">
-<meta name="description" content="Southern Dirt Racing — mobile 3D dirt oval racing prototype.">
-<link rel="manifest" href="manifest.webmanifest">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Southern Dirt Racing</title>
 <style>
-:root{--gold:#f0b33a;--panel:rgba(8,13,18,.91);--line:rgba(255,255,255,.16)}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:#fff;font-family:Arial,Helvetica,sans-serif;touch-action:none}
+*{box-sizing:border-box}
+body{margin:0;background:#111;color:white;font-family:Arial,sans-serif;overflow:hidden}
 #game{position:fixed;inset:0}
 canvas{display:block;width:100%;height:100%}
-#topbar{position:absolute;top:env(safe-area-inset-top,8px);left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:8px}
-.pill{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:12px;box-shadow:0 4px 18px #0006}
-#hud{display:none;position:absolute;top:64px;left:10px;gap:8px;flex-direction:column;pointer-events:none}
-#hud .pill{min-width:112px}
-#menu{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(120deg,rgba(4,8,12,.88),rgba(4,8,12,.48));padding:18px}
-.panel{width:min(520px,100%);max-height:92dvh;overflow:auto;background:rgba(7,12,17,.94);border:1px solid #ffffff24;border-radius:18px;padding:22px;box-shadow:0 18px 60px #0009}
-.logo{font-weight:1000;letter-spacing:1.5px;font-size:clamp(27px,7vw,43px);line-height:1;color:#fff;text-transform:uppercase}
-.logo span{color:var(--gold)}
-.sub{color:#b8c1c9;font-size:13px;margin:9px 0 18px}
-label{display:block;color:#bfc8cf;font-size:12px;margin:12px 0 5px}
-select,button{font:inherit}
-select{width:100%;padding:12px;background:#18232d;color:#fff;border:1px solid #43505c;border-radius:9px}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
-button{border:0;border-radius:10px;padding:13px 12px;font-weight:800;color:#fff;background:#273541;cursor:pointer}
-button.primary{background:linear-gradient(135deg,#f4bd48,#d37b1f);color:#17130c}
-button:active{transform:scale(.98)}
-.small{font-size:11px;color:#9eabb5;line-height:1.45;margin-top:14px}
-#controls{display:none;position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));height:145px;pointer-events:none}
-.cluster{position:absolute;bottom:0;display:flex;gap:10px;pointer-events:auto}
-#steer{left:14px}
-#pedals{right:14px;align-items:flex-end}
-.control{width:68px;height:68px;border-radius:18px;background:rgba(8,13,18,.65);border:1px solid #ffffff55;color:white;font-size:23px;display:flex;align-items:center;justify-content:center;user-select:none;touch-action:none}
-.control.big{width:78px;height:84px;background:rgba(178,93,21,.78);font-size:13px}
-.control.active{background:#e5a332;color:#111}
-#extra{position:absolute;right:12px;bottom:170px;display:none;flex-direction:column;gap:8px;pointer-events:auto}
-#extra button{padding:10px;font-size:11px;background:var(--panel);border:1px solid var(--line)}
-#toast{position:absolute;left:50%;bottom:160px;transform:translateX(-50%);background:#080d12e8;border:1px solid #ffffff2c;border-radius:9px;padding:9px 13px;font-size:12px;display:none;white-space:nowrap}
-@media(min-width:800px){#controls{height:160px}.control{width:82px;height:82px}.control.big{width:94px;height:100px}}
+#menu{position:fixed;inset:0;background:linear-gradient(#0009,#000d),url('https://images.unsplash.com/photo-1503736334956-4c8f8e92946d?w=1200') center/cover;display:flex;align-items:center;justify-content:center;z-index:5}
+.panel{background:#15191fee;border:2px solid #bd8b43;padding:24px;width:min(90%,390px);text-align:center;border-radius:12px}
+h1{font-size:30px;color:#e6a94c;margin:0 0 8px}
+button,select{width:100%;padding:14px;margin-top:10px;border:0;border-radius:6px;font-size:16px;font-weight:bold}
+button{background:#d18a35;color:#111}
+select{background:#333;color:white}
+#hud{position:fixed;top:12px;left:12px;right:12px;display:none;justify-content:space-between;pointer-events:none;font-weight:bold;text-shadow:2px 2px 3px black}
+#controls{position:fixed;bottom:18px;left:0;right:0;display:none;justify-content:space-between;padding:0 18px;pointer-events:none}
+.controlGroup{display:flex;gap:10px}
+#controls button{pointer-events:auto;width:68px;height:68px;border-radius:50%;background:#222c;color:white;border:2px solid #ddd;font-size:23px;margin:0;touch-action:none}
+#controls button.active{background:#b87525}
+#back{position:fixed;top:12px;right:12px;width:auto;display:none;z-index:8}
+#toast{position:fixed;bottom:100px;left:0;right:0;text-align:center;pointer-events:none}
 </style>
 </head>
 <body>
 <div id="game"></div>
-<div id="topbar">
- <div class="pill"><b>SOUTHERN <span style="color:#f0b33a">DIRT RACING</span></b><br><span id="modeLabel">MAIN MENU</span></div>
- <div class="pill" id="trackLabel">MAGNOLIA MOTOR SPEEDWAY</div>
+<div id="menu">
+<div class="panel">
+<h1>SOUTHERN DIRT RACING</h1>
+<p>DIRT TRACK SIMULATOR</p>
+<select id="division">
+<option>Street Stock</option>
+<option>Modified</option>
+<option>Factory Stock</option>
+<option>Super Late Model</option>
+<option>Water Truck</option>
+</select>
+<select id="venue">
+<option>Why Not Motorsports Park</option>
+<option>Magnolia Motor Speedway</option>
+<option>Pike County Speedway</option>
+<option>Columbus Bullring</option>
+</select>
+<button id="career">CAREER MODE</button>
+<button id="quick">QUICK RACE</button>
+<button id="prep">TRACK PREPARATION</button>
+</div>
 </div>
 <div id="hud">
- <div class="pill">SPEED <b id="speed">0</b> MPH</div>
- <div class="pill">LAP <b id="lap">1 / 8</b></div>
- <div class="pill">SURFACE <b id="surface">TACKY</b></div>
- <div class="pill">ENGINE <b id="rpm">900</b> RPM</div>
+<div><span id="modeLabel">QUICK RACE</span><br><span id="trackLabel">DIRT TRACK</span></div>
+<div><span id="speed">0</span> MPH<br><span id="rpm">1000</span> RPM<br><span id="surface">DRY CLAY</span></div>
 </div>
-<div id="menu">
- <div class="panel">
-  <div class="logo">SOUTHERN<br><span>DIRT RACING</span></div>
-  <div class="sub">Mobile 3D dirt oval racing • Prototype build 0.1</div>
-  <label for="division">RACING DIVISION</label>
-  <select id="division">
-   <option>Dirt Street Stock</option><option>Modified</option><option>Factory Stock</option><option>Super Late Model</option>
-  </select>
-  <label for="venue">RACE VENUE</label>
-  <select id="venue"><option>Magnolia Motor Speedway</option><option>Why Not Motorsports Park</option><option>Pike County Speedway</option></select>
-  <div class="actions">
-   <button class="primary" id="career">CAREER MODE</button>
-   <button id="quick">QUICK RACE</button>
-   <button id="prep">TRACK PREPARATION</button>
-   <button id="resume">RESUME / DRIVE</button>
-  </div>
-  <div class="small">Prototype features: touch driving, chase & cockpit cameras, AI traffic, selectable divisions and venues, a drivable water truck, changing surface grip and synthesized engine audio. Venue layouts and vehicle models are currently original placeholders, not surveyed replicas.</div>
- </div>
-</div>
+<button id="back">BACK TO MENU</button>
 <div id="controls">
- <div class="cluster" id="steer">
-  <div class="control" data-control="left">◀</div><div class="control" data-control="right">▶</div>
- </div>
- <div class="cluster" id="pedals">
-  <div class="control" data-control="brake">BRAKE</div><div class="control big" data-control="gas">GAS</div>
- </div>
+<div class="controlGroup">
+<button data-control="left">◀</button>
+<button data-control="right">▶</button>
 </div>
-<div id="extra">
- <button id="camera">CAMERA: CHASE</button>
- <button id="water">WATER: OFF</button>
- <button id="back">MENU</button>
+<div class="controlGroup">
+<button data-control="brake">▼</button>
+<button data-control="gas">▲</button>
+<button id="water">💧</button>
+</div>
 </div>
 <div id="toast"></div>
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
-</script>
 <script type="module" src="game.js"></script>
 </body>
 </html>
