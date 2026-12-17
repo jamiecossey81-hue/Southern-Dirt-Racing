@@ -94,6 +94,86 @@ innerWall.position.y = 0.3;
 innerWall.scale.set(1, 0.53, 1);
 scene.add(innerWall);
 
+const poleMaterial = new THREE.MeshStandardMaterial({
+  color: 0x333333,
+  metalness: 0.7
+});
+
+const lampMaterial = new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  emissive: 0xffffff,
+  emissiveIntensity: 1.5
+});
+
+const lightPositions = [
+  [-30, 0, -20],
+  [30, 0, -20],
+  [-30, 0, 20],
+  [30, 0, 20]
+];
+
+for (const [x, y, z] of lightPositions) {
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.15, 0.22, 18, 8),
+    poleMaterial
+  );
+
+  pole.position.set(x, 9, z);
+  scene.add(pole);
+
+  const lamp = new THREE.Mesh(
+    new THREE.BoxGeometry(2, 0.4, 0.8),
+    lampMaterial
+  );
+
+  lamp.position.set(x, 18, z);
+  scene.add(lamp);
+
+  const light = new THREE.PointLight(0xffffff, 35, 65);
+  light.position.set(x, 17, z);
+  scene.add(light);
+}
+
+const poleMaterial = new THREE.MeshStandardMaterial({
+  color: 0x333333,
+  metalness: 0.7
+});
+
+const lampMaterial = new THREE.MeshStandardMaterial({
+  color: 0xffffff,
+  emissive: 0xffffff,
+  emissiveIntensity: 1.5
+});
+
+const lightPositions = [
+  [-30, 0, -20],
+  [30, 0, -20],
+  [-30, 0, 20],
+  [30, 0, 20]
+];
+
+for (const [x, y, z] of lightPositions) {
+  const pole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.15, 0.22, 18, 8),
+    poleMaterial
+  );
+
+  pole.position.set(x, 9, z);
+  scene.add(pole);
+
+  const lamp = new THREE.Mesh(
+    new THREE.BoxGeometry(2, 0.4, 0.8),
+    lampMaterial
+  );
+
+  lamp.position.set(x, 18, z);
+  scene.add(lamp);
+
+  const light = new THREE.PointLight(0xffffff, 35, 65);
+  light.position.set(x, 17, z);
+  scene.add(light);
+}
+
 const standMaterial = new THREE.MeshStandardMaterial({
   color: 0x777777,
   roughness: 0.9
