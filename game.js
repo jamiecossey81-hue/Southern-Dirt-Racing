@@ -490,7 +490,7 @@ function drive(dt){
  steering=THREE.MathUtils.lerp(steering,steer,dt*4);
 
  const wet=wetPatches.some(p=>player.position.distanceTo(p.mesh.position)<5);
- const grip=wet?.78:1;
+ const grip = wet ? 0.78 : 1;
  player.rotation.y+=steering*dt*(speed*.025)*grip;
  const forward=new THREE.Vector3(
   -Math.sin(player.rotation.y),0,-Math.cos(player.rotation.y)
