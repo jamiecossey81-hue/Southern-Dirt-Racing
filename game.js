@@ -68,6 +68,23 @@ track.position.y = 0.05;
 track.receiveShadow = true;
 scene.add(track);
 
+const grooveMaterial = new THREE.MeshStandardMaterial({
+  color: 0x70472f,
+  roughness: 1
+});
+
+for (const radius of [19, 21, 23, 24.5]) {
+  const groove = new THREE.Mesh(
+    new THREE.TorusGeometry(radius, 0.09, 6, 120),
+    grooveMaterial
+  );
+
+  groove.rotation.x = Math.PI / 2;
+  groove.scale.set(1, 0.69, 1);
+  groove.position.y = 0.09;
+  scene.add(groove);
+}
+
 const wallMaterial = new THREE.MeshStandardMaterial({
   color: 0xb8b8b8,
   roughness: 0.85
