@@ -275,6 +275,22 @@ function drive(dt) {
   player.rotation.y += steering * speed * dt * 0.025;
   player.translateZ(-speed * dt * 0.2);
 
+if (typeof collisionCooldown === 'undefined') {
+  collisionCooldown = 0;
+}
+
+collisionCooldown = Math.max(0, collisionCooldown - dt);
+
+const distance = player.position.distanceTo(opponent.position);
+
+if (distance < 3.2 && collisionCooldown === 0) {
+  applyDamage(player, 1);
+  applyDamage(opponent, 1);
+
+  speed *= 0.55;
+  collisionCooldown = 1.5;
+}
+
   opponent.rotation.y += 0.001;
 }
 
