@@ -75,7 +75,53 @@ outerGrass.position.y = 0.01;
 scene.add(outerGrass);
 
 
-function makeCar(color) {
+function makeCar(color) 
+function applyDamage(car, amount = 1) {
+  car.userData.damage = Math.min(
+    (car.userData.damage || 0) + amount,
+    10
+  );
+
+  const damageLevel = car.userData.damage;
+
+  const dentMaterial = new THREE.MeshStandardMaterial({
+    color: 0x292929,
+    roughness: 1
+  });
+
+  // Add visible dents and damaged body marks
+  for (let i = 0; i < 3; i++) {
+    const dent = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16 + damageLevel * 0.012, 10, 8),
+      dentMaterial
+    );
+
+    dent.scale.set(0.25, 0.6, 1);
+    dent.position.set(
+      i % 2 === 0 ? 1.18 : -1.18,
+      1.05,
+      0.5 - i * 0.7
+    );
+
+    car.add(dent);
+    car.userData.damageMarks.push(dent);
+  }
+
+  // Bent rear spoiler
+  const spoiler = car.children.find(
+    part => part.geometry?.type === 'BoxGeometry' &&
+    Math.abs(part.position.z - 2.05) < 0.1
+  );
+
+  if (spoiler) {
+    spoiler.rotation.x = damageLevel * 0.035;
+    spoiler.rotation.z = damageLevel * 0.025;
+  }
+
+  // Damage affects handling
+  car.userData.handling = 1 - damageLevel * 0.045;
+}
+{
   const car = new THREE.Group();
 
   const paint = new THREE.MeshStandardMaterial({
