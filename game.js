@@ -47,32 +47,37 @@ const trackMaterial = new THREE.MeshStandardMaterial({
   roughness: 1
 });
 
-const track = new THREE.Mesh(
-  new THREE.RingGeometry(13, 23, 96),
-  trackMaterial
-);
 
+const trackMaterial = new THREE.MeshStandardMaterial({
+  color: 0x996744,
+  roughness: 1
+});
+
+const trackShape = new THREE.Shape();
+trackShape.absellipse(0, 0, 26, 18, 0, Math.PI * 2, false, 0);
+
+const trackHole = new THREE.Path();
+trackHole.absellipse(0, 0, 17, 9, 0, Math.PI * 2, true, 0);
+trackShape.holes.push(trackHole);
+
+const trackGeometry = new THREE.ShapeGeometry(trackShape, 96);
+
+const track = new THREE.Mesh(trackGeometry, trackMaterial);
 track.rotation.x = -Math.PI / 2;
-track.position.y = 0.02;
+track.position.y = 0.05;
+track.receiveShadow = true;
 scene.add(track);
 
 const innerGrass = new THREE.Mesh(
-  new THREE.CircleGeometry(13, 96),
+  new THREE.CircleGeometry(1, 96),
   new THREE.MeshStandardMaterial({ color: 0x356331 })
 );
 
+innerGrass.scale.set(17, 1, 9);
 innerGrass.rotation.x = -Math.PI / 2;
-innerGrass.position.y = 0.03;
+innerGrass.position.y = 0.04;
 scene.add(innerGrass);
 
-const outerGrass = new THREE.Mesh(
-  new THREE.RingGeometry(23, 70, 96),
-  new THREE.MeshStandardMaterial({ color: 0x356331 })
-);
-
-outerGrass.rotation.x = -Math.PI / 2;
-outerGrass.position.y = 0.01;
-scene.add(outerGrass);
 
 
 function makeCar(color) 
