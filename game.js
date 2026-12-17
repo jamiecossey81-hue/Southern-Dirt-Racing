@@ -126,6 +126,48 @@ player.position.set(0, 0, -18);
 const opponent = makeCar(0xf0b52c);
 opponent.position.set(5, 0, -15);
 
+let speed = 0;
+let steering = 0;
+
+const keys = {
+  gas: false,
+  brake: false,
+  left: false,
+  right: false
+};
+
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'ArrowUp') keys.gas = true;
+  if (event.key === 'ArrowDown') keys.brake = true;
+  if (event.key === 'ArrowLeft') keys.left = true;
+  if (event.key === 'ArrowRight') keys.right = true;
+});
+
+window.addEventListener('keyup', (event) => {
+  if (event.key === 'ArrowUp') keys.gas = false;
+  if (event.key === 'ArrowDown') keys.brake = false;
+  if (event.key === 'ArrowLeft') keys.left = false;
+  if (event.key === 'ArrowRight') keys.right = false;
+});
+
+function drive(dt) {
+  if (keys.gas) speed += 12 * dt;
+  else speed -= 3 * dt;
+
+  if (keys.brake) speed -= 15 * dt;
+
+  speed = THREE.MathUtils.clamp(speed, 0, 35);
+
+  if (keys.left) steering = 1;
+  else if (keys.right) steering = -1;
+  else steering = 0;
+
+  player.rotation.y += steering * speed * dt * 0.025;
+  player.translateZ(-speed * dt * 0.2);
+
+  opponent.rotation.y += 0.001;
+}
+
 camera.position.set(0, 12, 30);
 camera.lookAt(0, 0, 0);
 
