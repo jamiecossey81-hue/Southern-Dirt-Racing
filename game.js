@@ -1504,7 +1504,10 @@ async function setMode(newMode) {
   $('hud').style.display = 'flex';
   $('controls').style.display = 'flex';
   $('back').style.display = 'block';
-
+cameraMode = 'CHASE';
+cameraToggle.textContent = 'FREE CAM';
+cameraToggle.style.display = 'block';
+cameraPad.style.display = 'none';
   $('modeLabel').textContent = mode;
   $('trackLabel').textContent = $('venue').value;
 
