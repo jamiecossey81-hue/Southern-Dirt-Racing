@@ -1,1159 +1,584 @@
 
-import * as THREE from "three";
-
-/* =========================================
-   SOUTHERN DIRT RACING
-   Track detail, race cars, damage and
-   a drivable water truck.
-========================================= */
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
 const $ = id => document.getElementById(id);
-const game = $("game");
-
-if (!game) throw new Error("Game screen not found.");
-
-game.innerHTML = "";
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x91a9bd);
-scene.fog = new THREE.Fog(0x91a9bd, 115, 300);
+scene.background = new THREE.Color(0x9bb5c8);
+scene.fog = new THREE.Fog(0x9bb5c8, 100, 330);
 
-const camera = new THREE.PerspectiveCamera(
-  62, innerWidth / innerHeight, .1, 600
-);
-
-const renderer = new THREE.WebGLRenderer({
-  antialias: true,
-  powerPreference: "high-performance"
-});
-
+const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.1, 600);
+const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
-game.appendChild(renderer.domElement);
+$('game').appendChild(renderer.domElement);
 
-/* LIGHTING */
+scene.add(new THREE.HemisphereLight(0xc9e2ff, 0x59402b, 2));
 
-scene.add(new THREE.HemisphereLight(0xdceaff, 0x51402e, 2.1));
-
-const sun = new THREE.DirectionalLight(0xffe4bd, 2.8);
-sun.position.set(-50, 90, 45);
+const sun = new THREE.DirectionalLight(0xffe0b0, 3);
+sun.position.set(-70, 100, -40);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(2048,2048);
 sun.shadow.camera.left = -120;
 sun.shadow.camera.right = 120;
 sun.shadow.camera.top = 120;
 sun.shadow.camera.bottom = -120;
 scene.add(sun);
 
-const fillLight = new THREE.DirectionalLight(0xb6d6ff, .7);
-fillLight.position.set(60, 35, -50);
-scene.add(fillLight);
+const materials = {
+ clay: new THREE.MeshStandardMaterial({color:0x98502c, roughness:1}),
+ darkClay: new THREE.MeshStandardMaterial({color:0x63351f, roughness:1}),
+ grass: new THREE.MeshStandardMaterial({color:0x425b32, roughness:1}),
+ metal: new THREE.MeshStandardMaterial({color:0x292d32, metalness:.7, roughness:.35}),
+ tire: new THREE.MeshStandardMaterial({color:0x101114, roughness:.95}),
+ glass: new THREE.MeshStandardMaterial({color:0x172c39, metalness:.3, roughness:.2}),
+ white: new THREE.MeshStandardMaterial({color:0xe5e5dc, roughness:.5}),
+ red: new THREE.MeshStandardMaterial({color:0xc52620, metalness:.25, roughness:.4}),
+ yellow: new THREE.MeshStandardMaterial({color:0xe4ad22, metalness:.2, roughness:.4})
+};
 
-/* MATERIALS */
-
-function material(color, roughness=.9, metalness=0) {
-  return new THREE.MeshStandardMaterial({
-    color, roughness, metalness
-  });
+function box(parent,w,h,d,mat,x,y,z) {
+ const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+ m.position.set(x,y,z);
+ m.castShadow = true;
+ m.receiveShadow = true;
+ parent.add(m);
+ return m;
 }
 
-const grassMat = material(0x36502c);
-const clayMat = material(0x8c5030);
-const wallMat = material(0x85898b, .8, .25);
-const metalMat = material(0x252a2d, .45, .7);
-const rubberMat = material(0x111214);
-const chromeMat = material(0xa4a8aa, .3, .8);
-
-/* PROCEDURAL CLAY TEXTURE */
-
-function makeClayTexture() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext("2d");
-
-  ctx.fillStyle = "#8d5333";
-  ctx.fillRect(0, 0, 512, 512);
-
-  for (let i=0; i<9500; i++) {
-    const x=Math.random()*512;
-    const y=Math.random()*512;
-    const shade=70+Math.floor(Math.random()*65);
-    ctx.fillStyle=`rgba(${shade+65},${shade},${shade-25},${Math.random()*.35})`;
-    ctx.beginPath();
-    ctx.ellipse(x,y,Math.random()*5+1,Math.random()*2+1,Math.random(),0,Math.PI*2);
-    ctx.fill();
-  }
-
-  for (let i=0; i<100; i++) {
-    ctx.strokeStyle="rgba(45,24,14,.17)";
-    ctx.lineWidth=Math.random()*3+.5;
-    ctx.beginPath();
-    const x=Math.random()*512;
-    const y=Math.random()*512;
-    ctx.moveTo(x,y);
-    ctx.lineTo(x+Math.random()*40-20,y+Math.random()*12);
-    ctx.stroke();
-  }
-
-  const texture=new THREE.CanvasTexture(canvas);
-  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
-  texture.repeat.set(8,8);
-  texture.anisotropy=4;
-  return texture;
+function cylinder(parent,r1,r2,h,mat,x,y,z,segments=16) {
+ const m = new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),mat);
+ m.position.set(x,y,z);
+ m.castShadow = true;
+ parent.add(m);
+ return m;
 }
 
-const clayTexture=makeClayTexture();
-clayMat.map=clayTexture;
-clayMat.color.set(0xffffff);
-clayMat.needsUpdate=true;
-
-/* GROUND */
-
-const ground=new THREE.Mesh(
-  new THREE.PlaneGeometry(450,450),
-  grassMat
+// Ground
+const ground = new THREE.Mesh(
+ new THREE.PlaneGeometry(500,500),
+ materials.grass
 );
-ground.rotation.x=-Math.PI/2;
-ground.position.y=-.3;
-ground.receiveShadow=true;
+ground.rotation.x = -Math.PI/2;
+ground.position.y = -.3;
+ground.receiveShadow = true;
 scene.add(ground);
 
-/* TRACK DIMENSIONS */
-
-const RX=65;
-const RZ=40;
-const TRACK_WIDTH=19;
-
-const trackGroup=new THREE.Group();
+// Dirt oval
+const trackGroup = new THREE.Group();
 scene.add(trackGroup);
 
-const wetPatches=[];
-const vehicles=[];
-const waterDrops=[];
+const RX = 65;
+const RZ = 39;
+const trackWidth = 19;
 
+function ovalPoint(t, offset=0) {
+ return new THREE.Vector3(
+  (RX+offset)*Math.cos(t),
+  0,
+  (RZ+offset)*Math.sin(t)
+ );
+}
+
+function makeTrackBand(inner, outer, mat, y=0) {
+ const verts=[], indices=[];
+ const count=240;
+ for(let i=0;i<=count;i++){
+  const t=i/count*Math.PI*2;
+  const a=ovalPoint(t,inner);
+  const b=ovalPoint(t,outer);
+  verts.push(a.x,y,a.z,b.x,y,b.z);
+  if(i<count){
+   const n=i*2;
+   indices.push(n,n+2,n+1,n+1,n+2,n+3);
+  }
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+ geo.setIndex(indices);
+ geo.computeVertexNormals();
+ const mesh=new THREE.Mesh(geo,mat);
+ mesh.receiveShadow=true;
+ trackGroup.add(mesh);
+ return mesh;
+}
+
+makeTrackBand(-10,10,materials.clay,.02);
+makeTrackBand(-12,-10,materials.darkClay,.035);
+makeTrackBand(10,12,materials.darkClay,.035);
+
+// Raised outside banking
+const bankMat = new THREE.MeshStandardMaterial({color:0x754027,roughness:1});
+for(let i=0;i<180;i++){
+ const t=i/180*Math.PI*2;
+ const p=ovalPoint(t,13);
+ const wall=box(trackGroup,2.2,1.25,1.1,bankMat,p.x,.5,p.z);
+ wall.rotation.y=-t;
+}
+
+// Tire grooves and racing lines
+const grooveMat=new THREE.MeshStandardMaterial({color:0x754027,roughness:1});
+for(let lane of [-6,-2,2,6]){
+ const points=[];
+ for(let i=0;i<=240;i++) points.push(ovalPoint(i/240*Math.PI*2,lane));
+ const line=new THREE.Line(
+  new THREE.BufferGeometry().setFromPoints(points),
+  new THREE.LineBasicMaterial({color:0x754027,transparent:true,opacity:.75})
+ );
+ line.position.y=.07;
+ trackGroup.add(line);
+}
+
+// Dirt clumps outside track
+for(let i=0;i<450;i++){
+ const t=Math.random()*Math.PI*2;
+ const offset=15+Math.random()*35;
+ const p=ovalPoint(t,offset);
+ const size=.15+Math.random()*.65;
+ const mound=new THREE.Mesh(
+  new THREE.DodecahedronGeometry(size,0),
+  i%2?materials.darkClay:materials.clay
+ );
+ mound.position.set(p.x,size*.3,p.z);
+ mound.scale.y=.35;
+ mound.receiveShadow=true;
+ trackGroup.add(mound);
+}
+
+// Outer fence
+const fenceMat=new THREE.MeshStandardMaterial({color:0x777b7b,metalness:.65,roughness:.5});
+for(let i=0;i<180;i++){
+ const p=ovalPoint(i/180*Math.PI*2,17);
+ const post=box(scene,.18,2.2,.18,fenceMat,p.x,1.1,p.z);
+}
+for(let h of [1.2,2]){
+ const pts=[];
+ for(let i=0;i<=240;i++) pts.push(ovalPoint(i/240*Math.PI*2,17).setY(h));
+ const rail=new THREE.Line(
+  new THREE.BufferGeometry().setFromPoints(pts),
+  new THREE.LineBasicMaterial({color:0xaaaaaa})
+ );
+ scene.add(rail);
+}
+
+// Grandstands
+const standMat=new THREE.MeshStandardMaterial({color:0x777d85,metalness:.45});
+for(let side of [-1,1]){
+ for(let i=0;i<26;i++){
+  const x=-60+i*4.7;
+  const z=side*65;
+  const stand=box(scene,4.3,5,12,standMat,x,2.5,z);
+  stand.rotation.y=side===1?0:Math.PI;
+  for(let row=0;row<3;row++){
+   box(scene,4,.25,1.2,materials.white,x,1+row*.9,z+side*(row*1.1));
+  }
+ }
+}
+
+// Trees
+const trunkMat=new THREE.MeshStandardMaterial({color:0x48301d});
+const leavesMat=new THREE.MeshStandardMaterial({color:0x27472b});
+for(let i=0;i<95;i++){
+ const t=Math.random()*Math.PI*2;
+ const p=ovalPoint(t,90+Math.random()*65);
+ const trunk=cylinder(scene,.4,.55,3,trunkMat,p.x,1.5,p.z);
+ const leaves=new THREE.Mesh(new THREE.ConeGeometry(3.2,9,7),leavesMat);
+ leaves.position.set(p.x,7,p.z);
+ leaves.castShadow=true;
+ scene.add(leaves);
+}
+
+// Track lights
+const poleMat=new THREE.MeshStandardMaterial({color:0x343a40,metalness:.8});
+for(let i=0;i<12;i++){
+ const p=ovalPoint(i/12*Math.PI*2,30);
+ cylinder(scene,.28,.38,17,poleMat,p.x,8.5,p.z);
+ const lamp=box(scene,3,.35,1.2,materials.white,p.x,17.2,p.z);
+ const light=new THREE.PointLight(0xffe4b3,35,65);
+ light.position.set(p.x,16.5,p.z);
+ scene.add(light);
+}
+
+// Race car builder
+function makeCar(color=0xc52620, number='7', type='stock') {
+ const car=new THREE.Group();
+ const paint=new THREE.MeshStandardMaterial({
+  color, metalness:.28, roughness:.38
+ });
+ const black=new THREE.MeshStandardMaterial({color:0x151719,roughness:.55});
+ const chrome=new THREE.MeshStandardMaterial({color:0x999fa3,metalness:.8,roughness:.25});
+
+ // Lower frame
+ box(car,2.15,.48,4.2,black,0,.8,0);
+
+ // Body panels
+ const body=box(car,2.35,.85,4.5,paint,0,1.2,0);
+ body.scale.z=1;
+
+ // Hood and trunk
+ box(car,2.2,.3,1.45,paint,0,1.65,-1.35);
+ box(car,2.1,.3,1.15,paint,0,1.55,1.65);
+
+ // Cabin
+ const cabin=box(car,1.75,.85,2.1,paint,0,2.05,.1);
+ cabin.scale.x=.92;
+
+ // Windows
+ const windowMat=new THREE.MeshStandardMaterial({
+  color:0x1a303d,metalness:.3,roughness:.22
+ });
+ box(car,1.62,.55,.06,windowMat,0,2.12,-.97);
+ box(car,1.62,.55,.06,windowMat,0,2.12,1.13);
+ box(car,.06,.65,1.75,windowMat,-.9,2.12,.05);
+ box(car,.06,.65,1.75,windowMat,.9,2.12,.05);
+
+ // Roll cage
+ for(let side of [-1,1]){
+  const bar=box(car,.09,1.15,.09,chrome,side*.75,2.3,-.1);
+  bar.rotation.z=side*.15;
+  box(car,.09,.09,2.0,chrome,side*.75,2.75,.1);
+ }
+ box(car,1.5,.08,.08,chrome,0,2.8,.1);
+
+ // Wheels
+ const wheels=[];
+ for(let x of [-1.25,1.25]){
+  for(let z of [-1.45,1.45]){
+   const wheel=new THREE.Mesh(
+    new THREE.CylinderGeometry(.57,.57,.36,24),
+    materials.tire
+   );
+   wheel.rotation.z=Math.PI/2;
+   wheel.position.set(x,.63,z);
+   wheel.castShadow=true;
+   car.add(wheel);
+   wheels.push(wheel);
+   cylinder(car,.27,.27,.39,chrome,x,.63,z,20);
+   cylinder(car,.11,.11,.42,black,x,.63,z,16);
+  }
+ }
+
+ // Front bumper and rear bumper
+ box(car,2.55,.2,.22,chrome,0,.75,-2.3);
+ box(car,2.5,.2,.22,chrome,0,.75,2.3);
+
+ // Spoiler
+ box(car,2.3,.12,.75,black,0,2.05,2.1);
+ box(car,.1,.65,.1,black,-.8,1.8,2);
+ box(car,.1,.65,.1,black,.8,1.8,2);
+
+ // Racing number
+ const canvas=document.createElement('canvas');
+ canvas.width=256;canvas.height=256;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='#f4f0e7';
+ ctx.fillRect(0,0,256,256);
+ ctx.fillStyle='#111';
+ ctx.font='bold 175px Arial';
+ ctx.textAlign='center';
+ ctx.textBaseline='middle';
+ ctx.fillText(number,128,135);
+ const numberTexture=new THREE.CanvasTexture(canvas);
+ const numberMat=new THREE.MeshBasicMaterial({map:numberTexture});
+ const numberPlate=new THREE.Mesh(new THREE.PlaneGeometry(.9,.7),numberMat);
+ numberPlate.position.set(1.19,1.55,.1);
+ numberPlate.rotation.y=Math.PI/2;
+ car.add(numberPlate);
+
+ // Headlights
+ for(let x of [-.8,.8]){
+  const lamp=new THREE.Mesh(
+   new THREE.CircleGeometry(.16,16),
+   new THREE.MeshBasicMaterial({color:0xfff2cc})
+  );
+  lamp.position.set(x,1.35,-2.27);
+  car.add(lamp);
+ }
+
+ car.userData.wheels=wheels;
+ car.userData.paint=paint;
+ car.userData.damage=0;
+ return car;
+}
+
+// Water truck
+function makeTruck(){
+ const truck=new THREE.Group();
+ const blue=new THREE.MeshStandardMaterial({color:0x244d83,metalness:.2,roughness:.45});
+ const tank=new THREE.MeshStandardMaterial({color:0xb8c2c6,metalness:.65,roughness:.3});
+ box(truck,2.6,.6,5,materials.metal,0,1,0);
+ box(truck,2.5,1.4,1.8,blue,0,1.9,-1.4);
+ box(truck,2.2,1.3,3,tank,0,1.9,1.1);
+ box(truck,2.3,.1,3.3,materials.metal,0,2.65,1);
+ box(truck,2.9,.2,.3,materials.metal,0,.9,2.7);
+ for(let x of [-1.4,1.4]){
+  for(let z of [-1.6,1.6]){
+   const w=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,.4,20),materials.tire);
+   w.rotation.z=Math.PI/2;
+   w.position.set(x,.6,z);
+   truck.add(w);
+  }
+ }
+ for(let x of [-1,0,1]){
+  const nozzle=cylinder(truck,.08,.08,.15,materials.metal,x,.7,2.5);
+  nozzle.rotation.x=Math.PI/2;
+ }
+ return truck;
+}
+
+// Dust
+const dustMaterial=new THREE.MeshBasicMaterial({
+ color:0xc18a5a,transparent:true,opacity:.25
+});
+const dustParticles=[];
+for(let i=0;i<100;i++){
+ const particle=new THREE.Mesh(new THREE.SphereGeometry(.25,6,6),dustMaterial.clone());
+ particle.visible=false;
+ scene.add(particle);
+ dustParticles.push(particle);
+}
+
+const cars=[];
 let player=null;
-let waterTruck=null;
-let activeVehicle="car";
-let mode="quick";
-let cameraMode=0;
-let spraying=false;
+let vehicle=null;
+let waterTruck=false;
+let running=false;
+let mode='QUICK RACE';
 let speed=0;
 let steering=0;
-let tankAmount=100;
-let damage=0;
-
-const keys={
-  gas:false,
-  brake:false,
-  left:false,
-  right:false
-};
-
+let water=100;
+let cameraMode=0;
+let waterOn=false;
+const keys={};
+const wetPatches=[];
 const clock=new THREE.Clock();
 
-function ovalPoint(t,offset=0) {
-  return new THREE.Vector3(
-    (RX+offset)*Math.cos(t),
-    0,
-    (RZ+offset)*Math.sin(t)
-  );
+const colors=[0xc52620,0xe3b52d,0x2458b3,0xe7e7e7,0x27834b,0x8b3d9a];
+
+function spawnCars(){
+ for(const c of cars) scene.remove(c);
+ cars.length=0;
+ const division=$('division').value;
+ waterTruck=division==='Water Truck';
+ player=waterTruck?makeTruck():makeCar(0xc52620,'7',division);
+ vehicle=player;
+ scene.add(player);
+ player.position.set(0,.05,-RZ);
+ player.rotation.y=Math.PI/2;
+
+ if(!waterTruck){
+  for(let i=0;i<5;i++){
+   const ai=makeCar(colors[i],String(i+2));
+   ai.position.copy(ovalPoint(Math.PI+i*.45,0));
+   ai.position.y=.05;
+   ai.rotation.y=-Math.PI/2;
+   scene.add(ai);
+   cars.push(ai);
+  }
+ }
 }
 
-function ovalHeading(t) {
-  const dx=-RX*Math.sin(t);
-  const dz=RZ*Math.cos(t);
-  return Math.atan2(dx,dz);
+function setMode(newMode){
+ mode=newMode;
+ $('menu').style.display='none';
+ $('hud').style.display='flex';
+ $('controls').style.display='flex';
+ $('back').style.display='block';
+ $('modeLabel').textContent=mode;
+ $('trackLabel').textContent=$('venue').value;
+ spawnCars();
+ running=true;
 }
 
-/* TRACK SURFACE */
-
-function buildTrack() {
-  const shape=new THREE.Shape();
-  shape.absellipse(
-    0,0,
-    RX+TRACK_WIDTH/2,
-    RZ+TRACK_WIDTH/2,
-    0,Math.PI*2,false,0
-  );
-
-  const hole=new THREE.Path();
-  hole.absellipse(
-    0,0,
-    RX-TRACK_WIDTH/2,
-    RZ-TRACK_WIDTH/2,
-    0,Math.PI*2,true,0
-  );
-  shape.holes.push(hole);
-
-  const surface=new THREE.Mesh(
-    new THREE.ShapeGeometry(shape,160),
-    clayMat
-  );
-  surface.rotation.x=-Math.PI/2;
-  surface.position.y=.02;
-  surface.receiveShadow=true;
-  trackGroup.add(surface);
-
-  // Multiple racing grooves
-  for(let lane=0;lane<7;lane++) {
-    const points=[];
-    const offset=-8+lane*2.7;
-
-    for(let i=0;i<=240;i++) {
-      const p=ovalPoint(i/240*Math.PI*2,offset);
-      p.y=.09;
-      points.push(p);
-    }
-
-    const groove=new THREE.Mesh(
-      new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3(points),
-        300,.10,5,false
-      ),
-      material(lane%2?0x75442c:0xa26742)
-    );
-    trackGroup.add(groove);
-  }
-
-  // Inner and outer walls
-  for(const offset of [
-    TRACK_WIDTH/2+.8,
-    -TRACK_WIDTH/2-.8
-  ]) {
-    const points=[];
-    for(let i=0;i<=240;i++) {
-      const p=ovalPoint(i/240*Math.PI*2,offset);
-      p.y=1;
-      points.push(p);
-    }
-
-    const wall=new THREE.Mesh(
-      new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3(points),
-        300,1.05,10,false
-      ),
-      wallMat
-    );
-    wall.castShadow=true;
-    wall.receiveShadow=true;
-    trackGroup.add(wall);
-  }
-
-  // Dirt banking mounds
-  for(let i=0;i<130;i++) {
-    const t=i/130*Math.PI*2;
-    const p=ovalPoint(t,TRACK_WIDTH/2+3.5);
-    const mound=new THREE.Mesh(
-      new THREE.SphereGeometry(2.5,9,7),
-      material(i%2?0x70402a:0x895034)
-    );
-    mound.position.set(p.x,.35,p.z);
-    mound.scale.y=.3;
-    trackGroup.add(mound);
-  }
-
-  // Starting line
-  const line=new THREE.Mesh(
-    new THREE.BoxGeometry(2,.025,TRACK_WIDTH),
-    material(0xe6e0cf)
-  );
-  line.position.set(RX, .12, 0);
-  trackGroup.add(line);
-}
-
-buildTrack();
-
-/* BUILDING HELPERS */
-
-function addBox(parent,w,h,d,mat,x,y,z) {
-  const mesh=new THREE.Mesh(
-    new THREE.BoxGeometry(w,h,d),mat
-  );
-  mesh.position.set(x,y,z);
-  mesh.castShadow=true;
-  mesh.receiveShadow=true;
-  parent.add(mesh);
-  return mesh;
-}
-
-function addCylinder(parent,r1,r2,h,mat,x,y,z) {
-  const mesh=new THREE.Mesh(
-    new THREE.CylinderGeometry(r1,r2,h,12),
-    mat
-  );
-  mesh.position.set(x,y,z);
-  mesh.castShadow=true;
-  parent.add(mesh);
-  return mesh;
-}
-
-/* TRACK SCENERY */
-
-function buildScenery() {
-  // Grandstands
-  for(let row=0;row<6;row++) {
-    addBox(
-      trackGroup,48,1.2,2.5,
-      material(0x55595d),
-      -3,1+row*1.1,-59-row*2
-    );
-  }
-
-  // Seating
-  const seatColors=[
-    0x214b7a,0xb13b30,0xc7a23c,0xd4d4d4
-  ];
-
-  for(let row=0;row<5;row++) {
-    for(let i=0;i<28;i++) {
-      const seat=new THREE.Mesh(
-        new THREE.BoxGeometry(.55,.55,.45),
-        material(seatColors[(i+row)%4])
-      );
-      seat.position.set(
-        -22+i*1.5,
-        3+row*1.1,
-        -57-row*2
-      );
-      trackGroup.add(seat);
-    }
-  }
-
-  // Fence posts
-  for(let i=0;i<120;i++) {
-    const t=i/120*Math.PI*2;
-    const p=ovalPoint(t,TRACK_WIDTH/2+7);
-    addBox(
-      trackGroup,.18,4,.18,
-      metalMat,p.x,2,p.z
-    );
-  }
-
-  // Fence rails
-  for(const height of [2.8,3.8]) {
-    const points=[];
-    for(let i=0;i<=240;i++) {
-      const p=ovalPoint(
-        i/240*Math.PI*2,
-        TRACK_WIDTH/2+7
-      );
-      p.y=height;
-      points.push(p);
-    }
-
-    trackGroup.add(new THREE.Mesh(
-      new THREE.TubeGeometry(
-        new THREE.CatmullRomCurve3(points),
-        300,.045,5,false
-      ),
-      chromeMat
-    ));
-  }
-
-  // Light poles and lamps
-  for(let i=0;i<10;i++) {
-    const t=i/10*Math.PI*2;
-    const p=ovalPoint(t,TRACK_WIDTH/2+19);
-
-    addCylinder(
-      trackGroup,.22,.35,20,
-      metalMat,p.x,10,p.z
-    );
-
-    addBox(
-      trackGroup,3,.5,1,
-      material(0xf0ead8),
-      p.x,20,p.z
-    );
-  }
-
-  // Trees
-  for(let i=0;i<100;i++) {
-    const t=i/100*Math.PI*2;
-    const p=ovalPoint(
-      t,TRACK_WIDTH/2+29+(i%4)*2
-    );
-
-    addCylinder(
-      trackGroup,.25,.5,3,
-      material(0x49301d),
-      p.x,1.5,p.z
-    );
-
-    const leaves=new THREE.Mesh(
-      new THREE.SphereGeometry(2.8+(i%3),9,8),
-      material(0x244b29)
-    );
-    leaves.position.set(p.x,4.2,p.z);
-    leaves.castShadow=true;
-    trackGroup.add(leaves);
-  }
-
-  // Pit buildings
-  addBox(
-    trackGroup,22,7,12,
-    material(0x777c7f),
-    -42,3.5,-65
-  );
-  addBox(
-    trackGroup,24,.6,13,
-    material(0x30383d),
-    -42,7.2,-65
-  );
-
-  // Garage doors
-  for(let i=0;i<5;i++) {
-    addBox(
-      trackGroup,3.2,3,.15,
-      material(0x333b40),
-      -50+i*4,1.7,-58.8
-    );
-  }
-
-  // Track entrance sign
-  addBox(
-    trackGroup,20,5,.8,
-    material(0x171d21),
-    0,8,82
-  );
-  addBox(
-    trackGroup,18,.3,.15,
-    material(0xf0b33a),
-    0,8,81.5
-  );
-}
-
-buildScenery();
-
-/* VEHICLE WHEELS */
-
-function makeWheel(parent,x,y,z,radius=.85,width=.55) {
-  const wheel=new THREE.Mesh(
-    new THREE.CylinderGeometry(
-      radius,radius,width,24
-    ),
-    rubberMat
-  );
-  wheel.rotation.z=Math.PI/2;
-  wheel.position.set(x,y,z);
-  wheel.castShadow=true;
-  parent.add(wheel);
-
-  const hub=new THREE.Mesh(
-    new THREE.CylinderGeometry(
-      radius*.42,radius*.42,width+.04,20
-    ),
-    chromeMat
-  );
-  hub.rotation.z=Math.PI/2;
-  hub.position.copy(wheel.position);
-  parent.add(hub);
-
-  return wheel;
-}
-
-/* RACE CAR BUILDER */
-
-function makeRaceCar(division,color,number) {
-  const car=new THREE.Group();
-  const paint=material(color,.35,.22);
-  const dark=material(0x17191b,.65,.2);
-  const windowMat=new THREE.MeshPhysicalMaterial({
-    color:0x263c49,
-    roughness:.18,
-    metalness:.35,
-    transparent:true,
-    opacity:.78
-  });
-
-  // Body shape
-  addBox(car,4.3,.7,8,paint,0,1.2,0);
-  addBox(car,4.1,.25,7.6,dark,0,.85,0);
-
-  // Hood and trunk
-  addBox(car,3.9,.35,2.8,paint,0,1.65,2.1);
-  addBox(car,3.9,.35,2.1,paint,0,1.65,-2.8);
-
-  // Cabin
-  addBox(car,2.9,1.25,3.2,paint,0,2.25,-.2);
-  addBox(car,2.6,.12,2.8,windowMat,0,2.9,-.2);
-
-  // Front and rear windows
-  addBox(car,2.5,.9,.1,windowMat,0,2.3,1.4);
-  addBox(car,2.5,.9,.1,windowMat,0,2.3,-1.8);
-
-  // Roll cage bars
-  for(const x of [-1.35,1.35]) {
-    for(const z of [-1.55,1.25]) {
-      const bar=addCylinder(
-        car,.065,.065,2.1,
-        chromeMat,x,2.25,z
-      );
-      bar.rotation.z=.12;
-    }
-  }
-
-  // Side bars
-  for(const x of [-1.5,1.5]) {
-    addBox(
-      car,.12,.1,2.7,
-      chromeMat,x,2.05,-.15
-    );
-  }
-
-  // Wide racing fenders
-  for(const x of [-2.1,2.1]) {
-    for(const z of [-2.55,2.55]) {
-      const fender=new THREE.Mesh(
-        new THREE.SphereGeometry(1,16,12),
-        paint
-      );
-      fender.scale.set(.35,.28,1.4);
-      fender.position.set(x,1.35,z);
-      car.add(fender);
-    }
-  }
-
-  // Wheels
-  for(const x of [-2.05,2.05]) {
-    makeWheel(car,x,.95,2.55,.9,.6);
-    makeWheel(car,x,.95,-2.55,.9,.6);
-  }
-
-  // Bumpers and grille
-  addBox(car,4.6,.35,.35,dark,0,1,-4.15);
-  addBox(car,4.6,.35,.35,dark,0,1,4.15);
-  addBox(car,1.6,.55,.12,dark,0,1.4,4.05);
-
-  // Spoiler
-  const spoiler=addBox(
-    car,4.2,.16,1.05,paint,
-    0,2.55,-3.65
-  );
-
-  // Headlights
-  for(const x of [-1.35,1.35]) {
-    const light=new THREE.Mesh(
-      new THREE.CircleGeometry(.28,18),
-      new THREE.MeshStandardMaterial({
-        color:0xfff0bd,
-        emissive:0x554422
-      })
-    );
-    light.position.set(x,1.65,4.18);
-    car.add(light);
-  }
-
-  // Number panel
-  const panel=addBox(
-    car,2.8,.8,.08,
-    material(0xf0e9d7),0,2.25,1.55
-  );
-
-  const numberCanvas=document.createElement("canvas");
-  numberCanvas.width=256;
-  numberCanvas.height=128;
-  const ctx=numberCanvas.getContext("2d");
-  ctx.fillStyle="#f4f0e5";
-  ctx.fillRect(0,0,256,128);
-  ctx.fillStyle="#171717";
-  ctx.font="bold 100px Arial";
-  ctx.textAlign="center";
-  ctx.textBaseline="middle";
-  ctx.fillText(number,128,67);
-
-  const numberTexture=new THREE.CanvasTexture(numberCanvas);
-  const numberFace=new THREE.Mesh(
-    new THREE.PlaneGeometry(2.6,.7),
-    new THREE.MeshBasicMaterial({
-      map:numberTexture,
-      side:THREE.DoubleSide
-    })
-  );
-  numberFace.position.set(0,2.25,1.6);
-  car.add(numberFace);
-
-  // Division-specific visual differences
-  if(division==="Modified") {
-    addBox(car,3.7,.4,1.3,paint,0,1.85,3.1);
-    addBox(car,3.6,.3,1.3,paint,0,1.85,-3.4);
-  }
-
-  if(division==="Super Late Model") {
-    addBox(car,4.3,.2,1.5,paint,0,1.75,3);
-    addBox(car,4.1,.25,1.4,paint,0,1.75,-3.3);
-  }
-
-  car.userData={
-    kind:"car",
-    division,
-    damage:0,
-    handling:1,
-    spoiler,
-    number
-  };
-
-  car.traverse(o=>{
-    if(o.isMesh) {
-      o.castShadow=true;
-      o.receiveShadow=true;
-    }
-  });
-
-  return car;
-}
-
-/* VISIBLE DAMAGE */
-
-function applyDamage(car) {
-  if(!car || car.userData.kind!=="car") return;
-
-  car.userData.damage=Math.min(
-    10,(car.userData.damage||0)+1
-  );
-
-  car.userData.handling=Math.max(
-    .5,1-car.userData.damage*.045
-  );
-
-  const dentMat=material(0x282828);
-
-  for(let i=0;i<2;i++) {
-    const dent=new THREE.Mesh(
-      new THREE.SphereGeometry(.3,9,7),
-      dentMat
-    );
-    dent.scale.set(.25,.55,1);
-    dent.position.set(
-      i===0?2.05:-2.05,
-      1.3,
-      Math.random()*4-2
-    );
-    car.add(dent);
-  }
-
-  car.userData.spoiler.rotation.z+=.04;
-}
-
-/* WATER TRUCK */
-
-function makeWaterTruck() {
-  const truck=new THREE.Group();
-
-  const blue=material(0x205c89,.35,.25);
-  const white=material(0xd8dce0,.4,.2);
-  const dark=material(0x22282c,.5,.5);
-
-  // Chassis
-  addBox(truck,3.7,.7,8,dark,0,1,0);
-
-  // Cab
-  addBox(truck,3.5,1.9,2.9,blue,0,2,2.15);
-  addBox(truck,3.2,1.2,.12,windowMatForTruck(),0,2.25,3.62);
-  addBox(truck,3.4,.25,1.2,blue,0,3.05,1.9);
-
-  // Water tank
-  const tank=new THREE.Mesh(
-    new THREE.CylinderGeometry(1.5,1.5,4.5,32),
-    white
-  );
-  tank.rotation.x=Math.PI/2;
-  tank.position.set(0,2.2,-1.25);
-  tank.castShadow=true;
-  truck.add(tank);
-
-  // Tank bands
-  for(const z of [-3.2,-1.25,.7]) {
-    const band=new THREE.Mesh(
-      new THREE.TorusGeometry(1.5,.07,8,32),
-      chromeMat
-    );
-    band.rotation.x=Math.PI/2;
-    band.position.set(0,2.2,z);
-    truck.add(band);
-  }
-
-  // Rear water spray bar
-  addBox(truck,4.3,.2,.25,dark,0,.85,-4.2);
-
-  for(let x=-1.8;x<=1.8;x+=.45) {
-    const nozzle=new THREE.Mesh(
-      new THREE.CylinderGeometry(.07,.11,.3,10),
-      chromeMat
-    );
-    nozzle.position.set(x,.65,-4.2);
-    truck.add(nozzle);
-  }
-
-  // Wheels
-  for(const x of [-1.9,1.9]) {
-    makeWheel(truck,x,.9,2.45,.78,.55);
-    makeWheel(truck,x,.9,-2.45,.78,.55);
-  }
-
-  // Mirrors
-  for(const x of [-2,2]) {
-    addBox(truck,.5,.12,.4,dark,x,2.6,2.3);
-  }
-
-  truck.userData={
-    kind:"truck",
-    velocity:0,
-    tank:100
-  };
-
-  truck.traverse(o=>{
-    if(o.isMesh) o.castShadow=true;
-  });
-
-  return truck;
-}
-
-function windowMatForTruck() {
-  return new THREE.MeshStandardMaterial({
-    color:0x1a3548,
-    roughness:.18,
-    metalness:.3,
-    transparent:true,
-    opacity:.8
-  });
-}
-
-/* WATER EFFECTS */
-
-function makeWetPatch(position) {
-  const patch=new THREE.Mesh(
-    new THREE.CircleGeometry(3.3,24),
-    new THREE.MeshStandardMaterial({
-      color:0x39271f,
-      roughness:.3,
-      metalness:.04,
-      transparent:true,
-      opacity:.8
-    })
-  );
-
-  patch.rotation.x=-Math.PI/2;
-  patch.position.set(position.x,.14,position.z);
-  scene.add(patch);
-
-  wetPatches.push({
-    mesh:patch,
-    moisture:1
-  });
-}
-
-function makeWaterDrop(position) {
-  const drop=new THREE.Mesh(
-    new THREE.SphereGeometry(.09,6,6),
-    new THREE.MeshBasicMaterial({
-      color:0x9bd7f4,
-      transparent:true,
-      opacity:.7
-    })
-  );
-
-  drop.position.copy(position);
-  scene.add(drop);
-
-  waterDrops.push({
-    mesh:drop,
-    life:.5
-  });
-}
-
-function updateWater(dt) {
-  if(!spraying || activeVehicle!=="truck") return;
-
-  if(waterTruck.userData.tank<=0) {
-    spraying=false;
-    $("water").textContent="WATER: OFF";
-    showToast("WATER TANK EMPTY");
-    return;
-  }
-
-  waterTruck.userData.tank-=dt*2.2;
-
-  const rear=new THREE.Vector3(
-    0,0,-4.5
-  ).applyQuaternion(waterTruck.quaternion);
-
-  const position=waterTruck.position.clone().add(rear);
-
-  if(Math.random()<.45) {
-    makeWetPatch(position);
-  }
-
-  for(let i=0;i<3;i++) {
-    const side=(Math.random()-.5)*3;
-    const dropPosition=position.clone();
-    dropPosition.x+=side;
-    dropPosition.y=.8+Math.random();
-    makeWaterDrop(dropPosition);
-  }
-
-  $("surface").textContent="WET";
-}
-
-function updateWaterEffects(dt) {
-  for(let i=wetPatches.length-1;i>=0;i--) {
-    const patch=wetPatches[i];
-    patch.moisture-=dt*.003;
-
-    patch.mesh.material.opacity=
-      Math.max(.05,.8*patch.moisture);
-
-    if(patch.moisture<=0) {
-      scene.remove(patch.mesh);
-      patch.mesh.geometry.dispose();
-      patch.mesh.material.dispose();
-      wetPatches.splice(i,1);
-    }
-  }
-
-  for(let i=waterDrops.length-1;i>=0;i--) {
-    const drop=waterDrops[i];
-    drop.life-=dt;
-    drop.mesh.position.y-=dt*2.5;
-
-    if(drop.life<=0) {
-      scene.remove(drop.mesh);
-      drop.mesh.geometry.dispose();
-      drop.mesh.material.dispose();
-      waterDrops.splice(i,1);
-    }
-  }
-}
-
-/* VEHICLE SETUP */
-
-function setupVehicles() {
-  const division=$("division").value;
-  const colors=[
-    0xd22c24,0x286eb5,0xd3a52b,0xe5e5e5
-  ];
-
-  player=makeRaceCar(division,colors[0],"7");
-  player.position.set(RX,0,0);
-  player.rotation.y=Math.PI/2;
-  scene.add(player);
-
-  for(let i=0;i<4;i++) {
-    const ai=makeRaceCar("AI",colors[i],String(21+i));
-    const t=.7+i*.8;
-    const p=ovalPoint(t,-2);
-    ai.position.copy(p);
-    ai.rotation.y=ovalHeading(t);
-    scene.add(ai);
-
-    vehicles.push({
-      mesh:ai,
-      t,
-      pace:.045+i*.004
-    });
-  }
-
-  waterTruck=makeWaterTruck();
-  const start=ovalPoint(Math.PI*.8,0);
-  waterTruck.position.copy(start);
-  waterTruck.rotation.y=ovalHeading(Math.PI*.8);
-  scene.add(waterTruck);
-}
-
-/* MENU AND BUTTONS */
-
-function showToast(message) {
-  const toast=$("toast");
-  if(!toast) return;
-
-  toast.textContent=message;
-  toast.style.display="block";
-
-  clearTimeout(showToast.timer);
-  showToast.timer=setTimeout(()=>{
-    toast.style.display="none";
-  },2200);
-}
-
-function setMode(next) {
-  mode=next;
-  activeVehicle=next==="prep"?"truck":"car";
-  spraying=false;
-
-  $("menu").style.display="none";
-  $("controls").style.display="block";
-  $("hud").style.display="flex";
-  $("extra").style.display="flex";
-
-  $("modeLabel").textContent=
-    next==="prep"?"TRACK PREPARATION":next.toUpperCase();
-
-  $("trackLabel").textContent=$("venue").value.toUpperCase();
-
-  updateVehicleButton();
-  showToast(
-    next==="prep"?
-    "WATER TRUCK READY":
-    "RACE READY"
-  );
-}
-
-$("career").onclick=()=>setMode("career");
-$("quick").onclick=()=>setMode("quick");
-$("prep").onclick=()=>setMode("prep");
-$("resume").onclick=()=>setMode("quick");
-
-$("back").onclick=()=>{
-  spraying=false;
-  $("menu").style.display="flex";
-  $("controls").style.display="none";
-  $("hud").style.display="none";
-  $("extra").style.display="none";
+$('career').onclick=()=>setMode('CAREER MODE');
+$('quick').onclick=()=>setMode('QUICK RACE');
+$('prep').onclick=()=>{
+ $('division').value='Water Truck';
+ setMode('TRACK PREPARATION');
 };
 
-$("camera").onclick=()=>{
-  cameraMode=(cameraMode+1)%2;
-  $("camera").textContent=
-    cameraMode?"CAMERA: COCKPIT":"CAMERA: CHASE";
+$('back').onclick=()=>{
+ running=false;
+ $('menu').style.display='flex';
+ $('hud').style.display='none';
+ $('controls').style.display='none';
+ $('back').style.display='none';
+ speed=0;
 };
 
-$("water").onclick=()=>{
-  if(activeVehicle!=="truck") {
-    showToast("SELECT THE WATER TRUCK FIRST");
-    return;
-  }
-
-  spraying=!spraying;
-  $("water").textContent=
-    spraying?"WATER: ON":"WATER: OFF";
-
-  showToast(
-    spraying?"WATER SPRAY STARTED":"WATER SPRAY STOPPED"
-  );
-};
-
-/* ADD A VEHICLE SWITCH BUTTON */
-
-const switchButton=document.createElement("button");
-switchButton.textContent="SWITCH VEHICLE";
-switchButton.style.cssText=
-  "padding:10px;font-size:11px;background:#17232c;color:white;border:1px solid #ffffff55;border-radius:9px;";
-$("extra").appendChild(switchButton);
-
-function updateVehicleButton() {
-  switchButton.textContent=
-    activeVehicle==="truck"?
-    "VEHICLE: WATER TRUCK":
-    "VEHICLE: RACE CAR";
-
-  $("water").style.display=
-    activeVehicle==="truck"?"block":"block";
+function setControl(name,value){
+ keys[name]=value;
 }
-
-switchButton.onclick=()=>{
-  if(mode!=="prep") {
-    showToast("OPEN TRACK PREPARATION FIRST");
-    return;
-  }
-
-  spraying=false;
-  activeVehicle=
-    activeVehicle==="truck"?"car":"truck";
-
-  $("water").textContent="WATER: OFF";
-  updateVehicleButton();
-
-  showToast(
-    activeVehicle==="truck"?
-    "WATER TRUCK SELECTED":
-    "RACE CAR SELECTED"
-  );
-};
-
-/* TOUCH CONTROLS */
-
-document.querySelectorAll("[data-control]").forEach(button=>{
-  const key=button.dataset.control;
-
-  function down(e) {
-    e.preventDefault();
-    keys[key]=true;
-    button.classList.add("active");
-  }
-
-  function up(e) {
-    e.preventDefault();
-    keys[key]=false;
-    button.classList.remove("active");
-  }
-
-  button.addEventListener("pointerdown",down);
-  button.addEventListener("pointerup",up);
-  button.addEventListener("pointerleave",up);
-  button.addEventListener("pointercancel",up);
+document.querySelectorAll('[data-control]').forEach(button=>{
+ const name=button.dataset.control;
+ button.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  button.setPointerCapture(e.pointerId);
+  setControl(name,true);
+  button.classList.add('active');
+ });
+ const release=e=>{
+  setControl(name,false);
+  button.classList.remove('active');
+ };
+ button.addEventListener('pointerup',release);
+ button.addEventListener('pointercancel',release);
+ button.addEventListener('lostpointercapture',release);
 });
 
-window.addEventListener("keydown",e=>{
-  if(e.key==="ArrowUp"||e.key==="w") keys.gas=true;
-  if(e.key==="ArrowDown"||e.key==="s") keys.brake=true;
-  if(e.key==="ArrowLeft"||e.key==="a") keys.left=true;
-  if(e.key==="ArrowRight"||e.key==="d") keys.right=true;
-  if(e.key===" ") spraying=true;
+window.addEventListener('keydown',e=>{
+ keys[e.key.toLowerCase()]=true;
+ if(e.key.toLowerCase()==='c') cameraMode=(cameraMode+1)%2;
+ if(e.key.toLowerCase()==='w') waterOn=!waterOn;
 });
+window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 
-window.addEventListener("keyup",e=>{
-  if(e.key==="ArrowUp"||e.key==="w") keys.gas=false;
-  if(e.key==="ArrowDown"||e.key==="s") keys.brake=false;
-  if(e.key==="ArrowLeft"||e.key==="a") keys.left=false;
-  if(e.key==="ArrowRight"||e.key==="d") keys.right=false;
-  if(e.key===" ") spraying=false;
-});
+$('water').onclick=()=>waterOn=!waterOn;
 
-/* DRIVING */
-
-function drive(vehicle,dt,maxSpeed,acceleration) {
-  const truck=vehicle.userData.kind==="truck";
-  const steer=
-    (keys.left?1:0)-(keys.right?1:0);
-
-  const gas=keys.gas?1:0;
-  const brake=keys.brake?1:0;
-
-  vehicle.userData.velocity ??=0;
-
-  const grip=wetPatches.some(p=>
-    vehicle.position.distanceTo(p.mesh.position)<5
-  )?.78:1;
-
-  vehicle.userData.velocity+=
-    gas*acceleration*dt;
-
-  vehicle.userData.velocity-=
-    brake*acceleration*1.7*dt;
-
-  vehicle.userData.velocity*=
-    Math.pow(.988,dt*60);
-
-  vehicle.userData.velocity=THREE.MathUtils.clamp(
-    vehicle.userData.velocity,
-    -5,
-    maxSpeed*grip
-  );
-
-  const v=vehicle.userData.velocity;
-
-  vehicle.rotation.y+=
-    steer*dt*(.65+Math.abs(v)*.035)*
-    Math.sign(v||1);
-
-  const forward=new THREE.Vector3(0,0,1)
-    .applyQuaternion(vehicle.quaternion);
-
-  vehicle.position.addScaledVector(forward,v*dt);
-  vehicle.position.y=0;
-
-  return v;
+function makeWetPatch(){
+ const p=player.position.clone();
+ const mesh=new THREE.Mesh(
+  new THREE.CircleGeometry(2.2,16),
+  new THREE.MeshStandardMaterial({
+   color:0x493d35,roughness:.35,metalness:.1
+  })
+ );
+ mesh.rotation.x=-Math.PI/2;
+ mesh.position.set(p.x,.09,p.z);
+ scene.add(mesh);
+ wetPatches.push({mesh,life:1});
+ if(wetPatches.length>100){
+  scene.remove(wetPatches.shift().mesh);
+ }
 }
 
-/* AI CARS */
+function updateWater(dt){
+ if(!waterTruck||!waterOn||water<=0)return;
+ water=Math.max(0,water-dt*4);
+ makeWetPatch();
+ $('surface').textContent='WATERING TRACK';
+}
 
-function updateAI(dt) {
-  for(const ai of vehicles) {
-    ai.t+=ai.pace*dt;
+function updateWet(dt){
+ for(const patch of wetPatches){
+  patch.life-=dt*.003;
+  patch.mesh.material.opacity=Math.max(.15,patch.life);
+  patch.mesh.material.transparent=true;
+ }
+ $('surface').textContent=wetPatches.length?'MOIST CLAY':'DRY CLAY';
+}
 
-    const p=ovalPoint(ai.t,-2);
-    ai.mesh.position.copy(p);
-    ai.mesh.rotation.y=ovalHeading(ai.t);
+function drive(dt){
+ if(!running)return;
+
+ const gas=keys['gas']||keys['arrowup']||keys['w'];
+ const brake=keys['brake']||keys['arrowdown']||keys['s'];
+ const left=keys['left']||keys['arrowleft']||keys['a'];
+ const right=keys['right']||keys['arrowright']||keys['d'];
+
+ if(gas)speed+=dt*15;
+ if(brake)speed-=dt*22;
+ if(!gas&&!brake)speed*=.985;
+ speed=THREE.MathUtils.clamp(speed,-12,waterTruck?35:115);
+
+ const steer=(left?1:0)-(right?1:0);
+ steering=THREE.MathUtils.lerp(steering,steer,dt*4);
+
+ const wet=wetPatches.some(p=>player.position.distanceTo(p.mesh.position)<5);
+ const grip=wet?.78:1;
+ player.rotation.y+=steering*dt*(speed*.025)*grip;
+ const forward=new THREE.Vector3(
+  -Math.sin(player.rotation.y),0,-Math.cos(player.rotation.y)
+ );
+ player.position.addScaledVector(forward,speed*dt*.13);
+
+ // Keep car in the general track area
+ const dx=player.position.x;
+ const dz=player.position.z;
+ const ovalDistance=Math.sqrt(
+  Math.pow(dx/RX,2)+Math.pow(dz/RZ,2)
+ );
+ if(ovalDistance>1.7){
+  speed*=.94;
+ }
+
+ // Wheel rotation
+ if(player.userData.wheels){
+  for(const w of player.userData.wheels) w.rotation.x+=speed*dt*.2;
+ }
+
+ // AI cars
+ for(let i=0;i<cars.length;i++){
+  const ai=cars[i];
+  ai.userData.angle=(ai.userData.angle||Math.PI)+dt*(.25+i*.025);
+  const t=ai.userData.angle;
+  const p=ovalPoint(t,(i-2)*1.5);
+  ai.position.set(p.x,.05,p.z);
+  ai.rotation.y=-t;
+ }
+
+ // Dust particles
+ if(Math.abs(speed)>15){
+  for(let i=0;i<2;i++){
+   const particle=dustParticles[Math.floor(Math.random()*dustParticles.length)];
+   if(!particle.visible){
+    particle.visible=true;
+    particle.position.copy(player.position);
+    particle.position.y=.5;
+    particle.userData.life=1;
+    break;
+   }
   }
-}
-
-/* CAMERA */
-
-function updateCamera() {
-  const target=
-    activeVehicle==="truck"?waterTruck:player;
-
-  if(!target) return;
-
-  let offset;
-
-  if(cameraMode===0) {
-    offset=new THREE.Vector3(0,7,-16);
-  } else {
-    offset=new THREE.Vector3(0,2.8,1.3);
+ }
+ for(const p of dustParticles){
+  if(p.visible){
+   p.position.y+=dt*2;
+   p.scale.multiplyScalar(1+dt*.5);
+   p.userData.life-=dt;
+   p.material.opacity=Math.max(0,p.userData.life*.25);
+   if(p.userData.life<=0){
+    p.visible=false;
+    p.scale.setScalar(1);
+   }
   }
+ }
 
-  offset.applyQuaternion(target.quaternion);
-
-  const desired=target.position.clone().add(offset);
-  camera.position.lerp(desired,.09);
-
-  const look=target.position.clone();
-  look.y+=cameraMode===0?1.5:2.1;
-  camera.lookAt(look);
+ updateWater(dt);
+ $('speed').textContent=Math.round(Math.abs(speed));
+ $('rpm').textContent=Math.round(1000+Math.abs(speed)*65);
 }
 
-/* HUD */
-
-function updateHUD() {
-  const target=
-    activeVehicle==="truck"?waterTruck:player;
-
-  if(!target) return;
-
-  const velocity=target.userData.velocity||0;
-  $("speed").textContent=
-    Math.round(Math.abs(velocity)*3);
-
-  $("rpm").textContent=
-    Math.round(900+Math.abs(velocity)*180);
-
-  if(activeVehicle==="truck") {
-    $("surface").textContent=
-      "WATER "+Math.round(waterTruck.userData.tank)+"%";
-  } else {
-    $("surface").textContent=
-      wetPatches.length>0?"CHANGING":"TACKY";
-  }
+function updateCamera(dt){
+ if(!player)return;
+ const behind=new THREE.Vector3(
+  Math.sin(player.rotation.y)*13,
+  7,
+  Math.cos(player.rotation.y)*13
+ );
+ const target=player.position.clone().add(behind);
+ camera.position.lerp(target,dt*3.5);
+ camera.lookAt(player.position.x,player.position.y+1,player.position.z);
 }
 
-/* MAIN LOOP */
-
-function animate() {
-  requestAnimationFrame(animate);
-
-  const dt=Math.min(clock.getDelta(),.04);
-
-  if(player&&waterTruck) {
-    if(activeVehicle==="truck") {
-      speed=drive(waterTruck,dt,17,8);
-    } else {
-      speed=drive(player,dt,38,17);
-    }
-
-    updateWater(dt);
-    updateWaterEffects(dt);
-    updateAI(dt);
-    updateCamera();
-    updateHUD();
-  }
-
-  renderer.render(scene,camera);
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ drive(dt);
+ updateWet(dt);
+ updateCamera(dt);
+ renderer.render(scene,camera);
 }
-
-/* START */
-
-setupVehicles();
-camera.position.set(0,25,-35);
 animate();
 
-window.addEventListener("resize",()=>{
-  camera.aspect=innerWidth/innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth,innerHeight);
+window.addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
 });
+
+console.log('Southern Dirt Racing graphics engine loaded');
