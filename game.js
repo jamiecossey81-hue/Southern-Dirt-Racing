@@ -94,6 +94,35 @@ innerWall.position.y = 0.3;
 innerWall.scale.set(1, 0.53, 1);
 scene.add(innerWall);
 
+const standMaterial = new THREE.MeshStandardMaterial({
+  color: 0x777777,
+  roughness: 0.9
+});
+
+const seatMaterial = new THREE.MeshStandardMaterial({
+  color: 0x183b70
+});
+
+for (let i = 0; i < 2; i++) {
+  const stand = new THREE.Mesh(
+    new THREE.BoxGeometry(15, 2.5, 3),
+    standMaterial
+  );
+
+  stand.position.set(-5, 1.4, 24 + i * 3);
+  scene.add(stand);
+
+  for (let row = 0; row < 4; row++) {
+    const seats = new THREE.Mesh(
+      new THREE.BoxGeometry(14, 0.18, 0.35),
+      seatMaterial
+    );
+
+    seats.position.set(-5, 2 + row * 0.4, 22.8 + i * 3);
+    scene.add(seats);
+  }
+}
+
 const innerGrass = new THREE.Mesh(
   new THREE.CircleGeometry(1, 96),
   new THREE.MeshStandardMaterial({ color: 0x356331 })
