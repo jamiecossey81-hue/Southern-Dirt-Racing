@@ -68,6 +68,32 @@ track.position.y = 0.05;
 track.receiveShadow = true;
 scene.add(track);
 
+const wallMaterial = new THREE.MeshStandardMaterial({
+  color: 0xb8b8b8,
+  roughness: 0.85
+});
+
+const outerWall = new THREE.Mesh(
+  new THREE.TorusGeometry(26, 0.35, 8, 120),
+  wallMaterial
+);
+
+outerWall.rotation.x = Math.PI / 2;
+outerWall.position.y = 0.45;
+outerWall.scale.set(1, 0.69, 1);
+outerWall.castShadow = true;
+scene.add(outerWall);
+
+const innerWall = new THREE.Mesh(
+  new THREE.TorusGeometry(17, 0.2, 8, 120),
+  wallMaterial
+);
+
+innerWall.rotation.x = Math.PI / 2;
+innerWall.position.y = 0.3;
+innerWall.scale.set(1, 0.53, 1);
+scene.add(innerWall);
+
 const innerGrass = new THREE.Mesh(
   new THREE.CircleGeometry(1, 96),
   new THREE.MeshStandardMaterial({ color: 0x356331 })
