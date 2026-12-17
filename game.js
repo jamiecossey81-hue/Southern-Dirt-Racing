@@ -168,18 +168,56 @@ function drive(dt) {
   opponent.rotation.y += 0.001;
 }
 
+let raceStarted = false;
+
+function startRace() {
+  raceStarted = true;
+
+  const menu = document.getElementById('menu');
+  if (menu) menu.style.display = 'none';
+
+  const controls = document.getElementById('controls');
+  if (controls) controls.style.display = 'block';
+}
+
+['career', 'quick', 'resume'].forEach(id => {
+  const button = document.getElementById(id);
+  if (button) button.addEventListener('click', startRace);
+});
+
+document.querySelectorAll('[data-control]').forEach(button => {
+  const key = button.dataset.control;
+
+  button.addEventListener('pointerdown', event => {
+    event.preventDefault();
+    keys[key] = true;
+  });
+
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(type => {
+    button.addEventListener(type, () => {
+      keys[key] = false;
+    });
+  });
+});
+
 camera.position.set(0, 12, 30);
 camera.lookAt(0, 0, 0);
 
+
+const clock = new THREE.Clock();
+
 function animate() {
   requestAnimationFrame(animate);
+
+  const dt = Math.min(clock.getDelta(), 0.04);
+
+  drive(dt);
+
+  camera.position.x += (player.position.x - camera.position.x) * 0.04;
+  camera.position.z += (player.position.z + 12 - camera.position.z) * 0.04;
+  camera.lookAt(player.position.x, 0, player.position.z);
+
   renderer.render(scene, camera);
 }
 
 animate();
-
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
