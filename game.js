@@ -776,7 +776,7 @@ for (const side of [-1, 1]) {
     );
 
     // Individual seating sections
-    for (let section = 0; section < 34; section++) {
+    for (let section = 0; section < 18; section++) {
       const x = -82 + section * 5;
 
       const seatMaterial =
