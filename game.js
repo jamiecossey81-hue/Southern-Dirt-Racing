@@ -48,10 +48,6 @@ const trackMaterial = new THREE.MeshStandardMaterial({
 });
 
 
-const trackMaterial = new THREE.MeshStandardMaterial({
-  color: 0x996744,
-  roughness: 1
-});
 
 const trackShape = new THREE.Shape();
 trackShape.absellipse(0, 0, 26, 18, 0, Math.PI * 2, false, 0);
