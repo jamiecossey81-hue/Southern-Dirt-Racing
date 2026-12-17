@@ -188,30 +188,89 @@ function trackHeight(offset) {
   return .05 + bank * .045;
 }
 
+
 // =====================================================
-// GROUND AND INFIELD
+// REALISTIC SPEEDWAY GROUND AND INFIELD
 // =====================================================
+
+// Procedural grass texture
+const grassCanvas = document.createElement("canvas");
+grassCanvas.width = 1024;
+grassCanvas.height = 1024;
+
+const grassCtx = grassCanvas.getContext("2d");
+
+grassCtx.fillStyle = "#426b32";
+grassCtx.fillRect(0, 0, 1024, 1024);
+
+// Grass variation
+for (let i = 0; i < 18000; i++) {
+  const x = Math.random() * 1024;
+  const y = Math.random() * 1024;
+  const shade = Math.random();
+
+  grassCtx.fillStyle = shade > 0.5
+    ? "rgba(125,155,75,0.20)"
+    : "rgba(20,55,20,0.24)";
+
+  grassCtx.fillRect(x, y, 2 + Math.random() * 5, 2);
+}
+
+const grassTexture = new THREE.CanvasTexture(grassCanvas);
+grassTexture.wrapS = THREE.RepeatWrapping;
+grassTexture.wrapT = THREE.RepeatWrapping;
+grassTexture.repeat.set(8, 8);
+grassTexture.colorSpace = THREE.SRGBColorSpace;
+
+// Main ground
+const groundMaterial = new THREE.MeshStandardMaterial({
+  map: grassTexture,
+  roughness: 1
+});
 
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(900, 900),
-  mat.grass
+  groundMaterial
 );
 
 ground.rotation.x = -Math.PI / 2;
-ground.position.y = -.7;
+ground.position.y = -0.7;
 ground.receiveShadow = true;
 scene.add(ground);
 
-// Infield grass
+// Detailed infield
+const infieldMaterial = new THREE.MeshStandardMaterial({
+  map: grassTexture,
+  color: 0xb6c89a,
+  roughness: 1
+});
+
 const infield = new THREE.Mesh(
-  new THREE.CircleGeometry(1, 120),
-  mat.grass
+  new THREE.CircleGeometry(1, 160),
+  infieldMaterial
 );
 
 infield.scale.set(52, 31, 1);
 infield.rotation.x = -Math.PI / 2;
-infield.position.y = -.15;
+infield.position.y = -0.12;
+infield.receiveShadow = true;
 scene.add(infield);
+
+// Infield maintenance stripes
+for (let i = 0; i < 18; i++) {
+  const stripe = new THREE.Mesh(
+    new THREE.PlaneGeometry(5, 0.12),
+    new THREE.MeshBasicMaterial({
+      color: 0x526f3b,
+      transparent: true,
+      opacity: 0.22
+    })
+  );
+
+  stripe.rotation.x = -Math.PI / 2;
+  stripe.position.set(-35 + i * 4, -0.10, 0);
+  scene.add(stripe);
+}
 
 // =====================================================
 // BANKED DIRT TRACK SURFACE
