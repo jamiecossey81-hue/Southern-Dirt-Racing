@@ -45,7 +45,7 @@ scene.add(new THREE.HemisphereLight(
 const sun = new THREE.DirectionalLight(0xffdfb4, 3.2);
 sun.position.set(-100, 130, -80);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.camera.left = -170;
 sun.shadow.camera.right = 170;
 sun.shadow.camera.top = 170;
