@@ -74,67 +74,131 @@ outerGrass.rotation.x = -Math.PI / 2;
 outerGrass.position.y = 0.01;
 scene.add(outerGrass);
 
+
 function makeCar(color) {
   const car = new THREE.Group();
 
-  const bodyMaterial = new THREE.MeshStandardMaterial({
-    color: color,
-    metalness: 0.25,
-    roughness: 0.5
+  const paint = new THREE.MeshStandardMaterial({
+    color,
+    metalness: 0.3,
+    roughness: 0.48
   });
 
-  const darkMaterial = new THREE.MeshStandardMaterial({
-    color: 0x151515
+  const dark = new THREE.MeshStandardMaterial({ color: 0x17191b });
+  const glass = new THREE.MeshStandardMaterial({
+    color: 0x263d49,
+    metalness: 0.5,
+    roughness: 0.2
+  });
+  const chrome = new THREE.MeshStandardMaterial({
+    color: 0x999999,
+    metalness: 0.85,
+    roughness: 0.25
   });
 
-  function box(width, height, depth, material, x, y, z) {
+  function box(w, h, d, material, x, y, z) {
     const part = new THREE.Mesh(
-      new THREE.BoxGeometry(width, height, depth),
+      new THREE.BoxGeometry(w, h, d),
       material
     );
-
     part.position.set(x, y, z);
     part.castShadow = true;
+    part.receiveShadow = true;
     car.add(part);
+    return part;
   }
 
-  box(2.4, 0.55, 4, bodyMaterial, 0, 0.8, 0);
-  box(1.6, 0.7, 1.8, bodyMaterial, 0, 1.35, -0.2);
-  box(1.4, 0.5, 1.5, darkMaterial, 0, 1.5, -0.2);
-  box(2.8, 0.15, 0.5, darkMaterial, 0, 1.3, 2.1);
+  // Main body and lower chassis
+  box(2.45, 0.35, 4.25, dark, 0, 0.65, 0);
+  box(2.35, 0.48, 3.8, paint, 0, 0.91, 0);
 
-  for (const x of [-1.2, 1.2]) {
-    for (const z of [-1.3, 1.3]) {
-      const wheel = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.45, 0.45, 0.35, 20),
-        darkMaterial
+  // Hood and trunk
+  box(2.25, 0.2, 1.35, paint, 0, 1.13, -1.25);
+  box(2.2, 0.2, 0.85, paint, 0, 1.12, 1.55);
+
+  // Cabin and roof
+  box(1.75, 0.12, 1.85, paint, 0, 1.85, 0.05);
+  box(1.75, 0.55, 0.12, paint, 0, 1.57, -0.85);
+  box(1.75, 0.55, 0.12, paint, 0, 1.57, 0.95);
+
+  // Windows
+  box(1.48, 0.43, 0.04, glass, 0, 1.57, -0.77);
+  box(1.48, 0.43, 0.04, glass, 0, 1.57, 0.87);
+
+  // Side window openings and roll cage bars
+  for (const x of [-0.88, 0.88]) {
+    for (const z of [-0.72, 0.72]) {
+      const bar = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.045, 0.95, 8),
+        chrome
       );
-
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(x, 0.45, z);
-      car.add(wheel);
+      bar.position.set(x, 1.58, z);
+      car.add(bar);
     }
   }
+
+  // Wide stock-car fenders
+  for (const x of [-1.2, 1.2]) {
+    for (const z of [-1.35, 1.35]) {
+      const fender = new THREE.Mesh(
+        new THREE.SphereGeometry(0.7, 16, 10),
+        paint
+      );
+      fender.scale.set(0.35, 0.48, 1.0);
+      fender.position.set(x, 0.92, z);
+      car.add(fender);
+    }
+  }
+
+  // Four racing tires and wheel hubs
+  for (const x of [-1.25, 1.25]) {
+    for (const z of [-1.35, 1.35]) {
+      const tire = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.49, 0.49, 0.38, 24),
+        dark
+      );
+      tire.rotation.z = Math.PI / 2;
+      tire.position.set(x, 0.5, z);
+      car.add(tire);
+
+      const hub = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.24, 0.4, 20),
+        chrome
+      );
+      hub.rotation.z = Math.PI / 2;
+      hub.position.copy(tire.position);
+      car.add(hub);
+    }
+  }
+
+  // Front grille and bumper
+  box(1.05, 0.3, 0.08, dark, 0, 0.91, -2.12);
+  box(2.5, 0.16, 0.2, chrome, 0, 0.58, -2.15);
+
+  // Rear bumper and spoiler
+  box(2.5, 0.16, 0.2, chrome, 0, 0.58, 2.15);
+  box(2.55, 0.13, 0.65, dark, 0, 1.35, 2.05);
+
+  // Headlights
+  for (const x of [-0.78, 0.78]) {
+    const light = new THREE.Mesh(
+      new THREE.CircleGeometry(0.16, 16),
+      new THREE.MeshStandardMaterial({
+        color: 0xffffdd,
+        emissive: 0x333322
+      })
+    );
+    light.position.set(x, 1.02, -2.17);
+    car.add(light);
+  }
+
+  car.userData.damage = 0;
+  car.userData.damageMarks = [];
 
   scene.add(car);
   return car;
 }
 
-const player = makeCar(0xd62828);
-player.position.set(0, 0, -18);
-
-const opponent = makeCar(0xf0b52c);
-opponent.position.set(5, 0, -15);
-
-let speed = 0;
-let steering = 0;
-
-const keys = {
-  gas: false,
-  brake: false,
-  left: false,
-  right: false
-};
 
 window.addEventListener('keydown', (event) => {
   if (event.key === 'ArrowUp') keys.gas = true;
