@@ -101,6 +101,36 @@ outerWall.scale.set(1, 0.69, 1);
 outerWall.castShadow = true;
 scene.add(outerWall);
 
+const fenceMaterial = new THREE.MeshStandardMaterial({
+  color: 0x777777,
+  metalness: 0.65
+});
+
+for (let i = 0; i < 30; i++) {
+  const angle = (i / 30) * Math.PI * 2;
+
+  const x = Math.cos(angle) * 29;
+  const z = Math.sin(angle) * 20;
+
+  const post = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.06, 0.06, 3, 6),
+    fenceMaterial
+  );
+
+  post.position.set(x, 2, z);
+  scene.add(post);
+}
+
+const fenceRail = new THREE.Mesh(
+  new THREE.TorusGeometry(29, 0.045, 5, 120),
+  fenceMaterial
+);
+
+fenceRail.rotation.x = Math.PI / 2;
+fenceRail.scale.set(1, 0.69, 1);
+fenceRail.position.y = 3.4;
+scene.add(fenceRail);
+
 const innerWall = new THREE.Mesh(
   new THREE.TorusGeometry(17, 0.2, 8, 120),
   wallMaterial
