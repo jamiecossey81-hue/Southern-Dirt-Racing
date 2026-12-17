@@ -861,7 +861,77 @@ for (const side of [-1, 1]) {
 }
 
 
+// =====================================================
+// PIT GARAGES
+// =====================================================
 
+const garageWall = new THREE.MeshStandardMaterial({
+  color: 0x777d83,
+  metalness: 0.35,
+  roughness: 0.7
+});
+
+const garageRoof = new THREE.MeshStandardMaterial({
+  color: 0x343a40,
+  metalness: 0.6,
+  roughness: 0.5
+});
+
+const garageDoor = new THREE.MeshStandardMaterial({
+  color: 0x252b30,
+  roughness: 0.8
+});
+
+for (let i = 0; i < 8; i++) {
+  const x = -70 + i * 20;
+
+  standBox(
+    17, 9, 12,
+    garageWall,
+    x, 4.5, -78
+  );
+
+  standBox(
+    17.5, 0.5, 12.5,
+    garageRoof,
+    x, 9.1, -78
+  );
+
+  standBox(
+    9, 6, 0.3,
+    garageDoor,
+    x, 3.5, -71.8
+  );
+}
+
+// =====================================================
+// RACE CONTROL TOWER
+// =====================================================
+
+standBox(
+  16, 22, 14,
+  garageWall,
+  91, 11, -91
+);
+
+standBox(
+  17, 1, 15,
+  garageRoof,
+  91, 22.5, -91
+);
+
+// Observation windows
+const towerGlass = new THREE.MeshStandardMaterial({
+  color: 0x263f50,
+  metalness: 0.7,
+  roughness: 0.2
+});
+
+standBox(
+  14, 5, 0.25,
+  towerGlass,
+  91, 17, -83.8
+);
 // =====================================================
 // REALISTIC TRACKSIDE TREES
 // =====================================================
