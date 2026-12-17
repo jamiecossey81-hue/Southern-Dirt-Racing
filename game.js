@@ -595,34 +595,103 @@ for (const height of [2, 3.5, 4.8]) {
   ));
 }
 
+
 // =====================================================
-// PIT ROAD
+// REALISTIC PIT ROAD AND PIT STALLS
 // =====================================================
 
+const pitAsphalt = new THREE.MeshStandardMaterial({
+  color: 0x343638,
+  roughness: 0.95
+});
+
+const pitConcrete = new THREE.MeshStandardMaterial({
+  color: 0x99958b,
+  roughness: 0.9
+});
+
+const pitLineMat = new THREE.MeshBasicMaterial({
+  color: 0xf1e8d2
+});
+
 const pitRoad = new THREE.Mesh(
-  new THREE.PlaneGeometry(75, 11),
-  new THREE.MeshStandardMaterial({
-    color: 0x5d4736,
-    roughness: 1
-  })
+  new THREE.PlaneGeometry(90, 16),
+  pitAsphalt
 );
 
 pitRoad.rotation.x = -Math.PI / 2;
-pitRoad.position.set(0, .02, -58);
+pitRoad.position.set(0, .025, -58);
+pitRoad.receiveShadow = true;
 scene.add(pitRoad);
 
-// Pit stalls
+// Pit road outer concrete wall
+const pitWall = new THREE.Mesh(
+  new THREE.BoxGeometry(92, 1.1, .8),
+  pitConcrete
+);
+
+pitWall.position.set(0, .55, -67);
+pitWall.castShadow = true;
+scene.add(pitWall);
+
+// Pit road inner wall
+const innerPitWall = new THREE.Mesh(
+  new THREE.BoxGeometry(92, .65, .5),
+  pitConcrete
+);
+
+innerPitWall.position.set(0, .325, -49.5);
+scene.add(innerPitWall);
+
+// Pit stall markings
 for (let i = 0; i < 10; i++) {
   const x = -32 + i * 7;
 
+  // Stall divider
   const line = new THREE.Mesh(
-    new THREE.BoxGeometry(.12, .03, 7),
-    new THREE.MeshBasicMaterial({ color: 0xe5d9b9 })
+    new THREE.BoxGeometry(.13, .035, 8),
+    pitLineMat
   );
 
-  line.position.set(x, .08, -58);
+  line.position.set(x, .07, -58);
   scene.add(line);
+
+  // Stall number plate
+  const plate = new THREE.Mesh(
+    new THREE.BoxGeometry(2.2, .08, 1.2),
+    new THREE.MeshStandardMaterial({
+      color: 0xd9d5c9
+    })
+  );
+
+  plate.position.set(x + 2.5, .09, -54);
+  scene.add(plate);
 }
+
+// Pit lane entrance and exit markings
+for (const x of [-43, 43]) {
+  const marking = new THREE.Mesh(
+    new THREE.BoxGeometry(.25, .04, 15),
+    pitLineMat
+  );
+
+  marking.position.set(x, .08, -58);
+  scene.add(marking);
+}
+
+// Pit road safety posts
+for (let x = -44; x <= 44; x += 4) {
+  const post = new THREE.Mesh(
+    new THREE.CylinderGeometry(.12, .12, 1.4, 8),
+    new THREE.MeshStandardMaterial({
+      color: 0xd7d0bd
+    })
+  );
+
+  post.position.set(x, .7, -68);
+  scene.add(post);
+}
+
 
 
 // =====================================================
