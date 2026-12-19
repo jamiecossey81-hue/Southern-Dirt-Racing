@@ -211,6 +211,117 @@ for (let i = 0; i < 18000; i++) {
   const shade = Math.random();
 
   grassCtx.fillStyle = shade > 0.5
+// =====================================================
+// REALISTIC CLAY TEXTURE
+// =====================================================
+
+function makeClayTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 1024;
+
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#98512f';
+  ctx.fillRect(0, 0, 1024, 1024);
+
+  for (let i = 0; i < 35000; i++) {
+    const x = Math.random() * 1024;
+    const y = Math.random() * 1024;
+    const size = Math.random() * 5 + .4;
+
+    ctx.fillStyle = Math.random() > .5
+      ? 'rgba(42,22,14,0.18)'
+      : 'rgba(235,151,93,0.16)';
+
+    ctx.beginPath();
+    ctx.ellipse(
+      x, y, size, size * .45,
+      Math.random(), 0, Math.PI * 2
+    );
+    ctx.fill();
+  }
+
+  for (let i = 0; i < 160; i++) {
+    ctx.strokeStyle = 'rgba(55,28,17,0.12)';
+    ctx.lineWidth = Math.random() * 3 + 1;
+    ctx.beginPath();
+
+    const x = Math.random() * 1024;
+    const y = Math.random() * 1024;
+
+    ctx.moveTo(x, y);
+    ctx.lineTo(
+      x + Math.random() * 80,
+      y + Math.random() * 12
+    );
+
+    ctx.stroke();
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(7, 4);
+  texture.colorSpace = THREE.SRGBColorSpace;
+
+  return texture;
+}
+
+mat.clay.map = makeClayTexture();
+mat.clay.needsUpdate = true;
+
+// =====================================================
+// TRACK DIMENSIONS
+// =====================================================
+
+const RX = 68;
+const RZ = 41;
+const TRACK_IN = -13;
+const TRACK_OUT = 13;
+
+function oval(t, offset = 0) {
+  const nx = Math.cos(t);
+  const nz = Math.sin(t);
+
+  const normal = new THREE.Vector3(
+    nx / RX, 0, nz / RZ
+  ).normalize();
+
+  return new THREE.Vector3(
+    RX * nx + normal.x * offset,
+    0,
+    RZ * nz + normal.z * offset
+  );
+}
+
+function trackHeight(offset) {
+  const bank = Math.max(0, Math.abs(offset) - 3);
+  return .05 + bank * .045;
+}
+
+
+// =====================================================
+// REALISTIC SPEEDWAY GROUND AND INFIELD
+// =====================================================
+
+// Procedural grass texture
+const grassCanvas = document.createElement("canvas");
+grassCanvas.width = 1024;
+grassCanvas.height = 1024;
+
+const grassCtx = grassCanvas.getContext("2d");
+
+grassCtx.fillStyle = "#426b32";
+grassCtx.fillRect(0, 0, 1024, 1024);
+
+// Grass variation
+for (let i = 0; i < 18000; i++) {
+  const x = Math.random() * 1024;
+  const y = Math.random() * 1024;
+  const shade = Math.random();
+
+  grassCtx.fillStyle = shade > 0.5
     ? "rgba(125,155,75,0.20)"
     : "rgba(20,55,20,0.24)";
 
